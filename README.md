@@ -25,7 +25,7 @@
 | `app/index.html` | 일기장 화면 전체(HTML·CSS·JS 한 파일). 밤하늘은 `<canvas>` 에 매 프레임 그림 |
 | `app/fonts/` | Pretendard, Gowun Batang 글꼴(SIL OFL 1.1) |
 | `main.js` | Electron 창을 만들고 페이지를 띄움. 보안 설정, 한 번만 실행, F11 전체 화면 |
-| `build/icon.*` | 앱 아이콘. 파이썬(Pillow)으로 코드로 그린 밤하늘 |
+| `build/icon-source.png` | 앱 아이콘 원본 그림. `tools/prepare_icon.py` 가 둥근 모서리로 잘라 `icon.png`·`icon.ico` 를 만듦 |
 | `.github/workflows/build.yml` | 윈도우에서 exe 빌드 → 켜서 일기 하나 써 보고 화면 캡처 → 태그면 릴리스에 업로드 |
 
 ## 직접 빌드하기
@@ -33,7 +33,7 @@
 ```bash
 npm ci
 npm start          # 개발용으로 바로 켜기
-npm run dist       # dist/StarDiary-1.0.0.exe 생성 (Windows 권장)
+npm run dist       # dist/StarDiary-<버전>.exe 생성 (Windows 권장)
 ```
 
 새 버전을 내려면 `package.json` 의 version 을 올려 main 에 push 하면 GitHub Actions 가 exe 를 만들고 `v1.0.1` 같은 새 릴리스에 붙입니다.
