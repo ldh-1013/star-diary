@@ -36,4 +36,4 @@ npm start          # 개발용으로 바로 켜기
 npm run dist       # dist/StarDiary-1.0.0.exe 생성 (Windows 권장)
 ```
 
-새 버전을 내려면 `package.json` 의 version 을 올리고 `v1.0.1` 같은 태그를 push 하면 GitHub Actions 가 exe 를 만들어 릴리스에 붙입니다.
+새 버전을 내려면 `package.json` 의 version 을 올려 main 에 push 하면 GitHub Actions 가 exe 를 만들고 `v1.0.1` 같은 새 릴리스에 붙입니다.

@@ -1,9 +1,11 @@
-# 윈도우에서 exe 를 만들고, 실제로 켜서 일기를 하나 써 본 뒤, 태그(v1.0.0 등)를 올리면 릴리스에 exe 를 붙입니다.
+# main 에 올릴 때마다 윈도우에서 exe 를 만들고, 실제로 켜서 일기를 하나 써 본 뒤,
+# package.json 의 version 으로 된 릴리스(v1.0.0 등)가 아직 없으면 새 릴리스를 만들어 exe 를 붙입니다.
+# 버전을 올리지 않고 올린 커밋은 빌드와 확인만 하고 릴리스는 건드리지 않습니다.
 name: build-windows
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -61,11 +63,15 @@ jobs:
           name: smoke-screens
           path: smoke/*.png
 
-      - name: 릴리스에 exe 올리기
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: 새 버전이면 릴리스에 exe 올리기
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $ver = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release view $ver *> $null
+          if ($LASTEXITCODE -eq 0) { "release $ver already exists, skipping"; exit 0 }
           $exe = (Get-ChildItem dist -Filter 'StarDiary-*.exe' | Select-Object -First 1).FullName
-          gh release create $env:GITHUB_REF_NAME $exe --title "별이 되는 일기 $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          # --target 으로 지금 커밋에 태그를 붙이며 릴리스를 만듭니다.
+          gh release create $ver $exe --target $env:GITHUB_SHA --title "별이 되는 일기 $ver" --notes-file RELEASE_NOTES.md
