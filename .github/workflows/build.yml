@@ -1,0 +1,71 @@
+# 윈도우에서 exe 를 만들고, 실제로 켜서 일기를 하나 써 본 뒤, 태그(v1.0.0 등)를 올리면 릴리스에 exe 를 붙입니다.
+name: build-windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 의존성 설치
+        run: npm ci
+
+      - name: exe 만들기 (portable 한 파일 + 확인용 폴더판)
+        run: npx electron-builder --win portable dir --x64 --publish never
+
+      - name: 확인 1 - 앱을 켜서 일기를 하나 써 보고 화면 찍기
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'dist\win-unpacked\StarDiary.exe'
+          $out = Join-Path $PWD 'smoke'
+          $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
+          Get-Content (Join-Path $out 'result.json')
+          $r = Get-Content (Join-Path $out 'result.json') | ConvertFrom-Json
+          if (-not $r.ok) { throw 'smoke test failed' }
+
+      - name: 확인 2 - exe 한 파일만으로 켜지는지
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist -Filter 'StarDiary-*.exe' | Select-Object -First 1
+          "portable exe: $($exe.Name)  $([math]::Round($exe.Length / 1MB, 1)) MB"
+          $p = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 30
+          $app = Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue
+          if (-not $app) { throw 'portable exe did not start the app' }
+          "running: $($app.Count) process(es)"
+          $app | Stop-Process -Force
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarDiary-exe
+          path: dist/StarDiary-*.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screens
+          path: smoke/*.png
+
+      - name: 릴리스에 exe 올리기
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $exe = (Get-ChildItem dist -Filter 'StarDiary-*.exe' | Select-Object -First 1).FullName
+          gh release create $env:GITHUB_REF_NAME $exe --title "별이 되는 일기 $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
