@@ -174,6 +174,47 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .toast span{overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* ── 별 옮기기: 별병에 담기 / 별병 열기 ──
+   병 그림은 스크립트가 SVG 로 그리고, 안의 점 색은 실제 일기의 기분 색입니다. */
+.lfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex:none}
+.lfoot .note{margin:0;text-align:left}
+.jarbtn{height:44px;padding:0 14px 0 10px;border-radius:22px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#ffeccb;background:rgba(255,227,166,.1);border:1px solid rgba(255,227,166,.22);flex:none;transition:transform .6s var(--spring),background .3s}
+.jarbtn:active{transform:scale(.94)}
+.jarbtn svg{width:22px;height:22px}
+.jsub{margin:-6px 0 16px;color:var(--sub);font-size:15px;line-height:1.6;flex:none}
+.jars{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;flex:none}
+.jcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px 10px 16px;border-radius:22px;background:rgba(255,255,255,.045);border:1px solid var(--line);text-align:center;transition:transform .6s var(--spring),background .4s,border-color .4s}
+.jcard:active{transform:scale(.96)}
+.jcard b{font:700 18px/1.4 'Gowun Batang',serif;margin-top:8px}
+.jcard span{font-size:13px;color:var(--sub);line-height:1.5}
+.jcard.done{border-color:rgba(255,227,166,.45);background:rgba(255,227,166,.07)}
+.jar{width:72px;height:86px;overflow:visible;display:block}
+.jar .jb{fill:rgba(190,205,255,.07);stroke:rgba(225,232,255,.55);stroke-width:1.3}
+.jar .jhl{fill:none;stroke:rgba(255,255,255,.32);stroke-width:1.6;stroke-linecap:round}
+.jar .lid rect{fill:#d9b98f}.jar .lid path{fill:none;stroke:rgba(80,50,20,.35);stroke-width:1}
+.jar .lid,.jar .jd,.jar .rs{transform-box:fill-box;transform-origin:center}
+.jar .lid{transition:transform .8s var(--spring)}
+.jar.out .lid{transform:translate(9px,-5px) rotate(28deg)}
+.jar .rs{fill:#ffe9b8;opacity:0;animation:float 3s var(--soft) infinite;animation-delay:calc(var(--i) * 1s)}
+@keyframes float{0%{opacity:0;transform:translateY(22px) scale(.3)}30%{opacity:1}100%{opacity:0;transform:translateY(-16px) scale(1)}}
+@keyframes drop{0%{opacity:0;transform:translateY(-46px) scale(.4)}}
+@keyframes lidhop{0%{transform:translateY(0)}25%,65%{transform:translateY(-15px) rotate(-8deg)}}
+@keyframes glowin{0%{opacity:0}40%{opacity:1}}
+.jcard.busy .jd{animation:drop .95s var(--spring) both;animation-delay:calc(240ms + var(--i) * 26ms)}
+.jcard.busy .lid{animation:lidhop 1.5s var(--spring)}
+.jcard.busy .jglow,.jcard.done .jglow{animation:glowin 1.6s var(--soft)}
+.jprev{display:flex;flex-direction:column;align-items:center;text-align:center;flex:none;padding-top:4px}
+.jprev .jar{width:118px;height:140px}
+.jprev .jar .jd{animation:drop .9s var(--spring) both;animation-delay:calc(160ms + var(--i) * 22ms)}
+.jprev b{font:700 21px/1.4 'Gowun Batang',serif;margin-top:12px}
+.jprev>span{font-size:14px;color:var(--sub);margin:2px 0 18px;line-height:1.6}
+.jprev .cact{width:100%}
+.jprev .primary{height:56px}
+.sheet [hidden]{display:none!important}
+.jlink{display:block;margin:12px auto 0;min-height:44px;padding:0 10px;font-size:14px;color:var(--faint);text-decoration:underline;text-underline-offset:3px;flex:none}
+.jpaste{flex:none;margin-top:4px}
+.jpaste textarea{min-height:90px;max-height:24vh;font:13px/1.6 ui-monospace,Consolas,monospace;margin-bottom:10px}
+.jpaste .primary{width:100%;height:52px}
 /*
   ── 모션 ──
   · 창이 열리면 안의 내용이 위에서부터 45ms 간격으로 하나씩 떠오릅니다(--i = 순서).
@@ -205,10 +246,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .pop.open .beds,.pop.open .vol,.pop.open .mute{animation:rise var(--sd) var(--spring) both}
 .pop.open .vol{animation-delay:.06s}.pop.open .mute{animation-delay:.1s}
 #sky{transform-origin:50% 45%;transition:transform var(--sd) var(--spring)}
-body[data-open=compose] #sky,body[data-open=list] #sky,body[data-open=review] #sky{transform:scale(.95)}
+body[data-open=compose] #sky,body[data-open=list] #sky,body[data-open=review] #sky,body[data-open=jar] #sky{transform:scale(.95)}
 body[data-open=card] #sky{transform:scale(.98)}
 .top{transition:opacity .45s var(--soft),transform var(--sd) var(--spring)}
-body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .top{opacity:.35;transform:translateY(-6px)}
+body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .top,body[data-open=jar] .top{opacity:.35;transform:translateY(-6px)}
 .toast.show i{animation:pop .7s var(--spring)}
 @media (prefers-reduced-motion:reduce){*,*::before{transition-duration:.01ms!important;animation:none!important}}
 </style>
@@ -275,7 +316,34 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
   </div>
   <input class="field" id="search" type="search" placeholder="검색" aria-label="지난 일기에서 찾기" style="flex:none;margin-bottom:8px">
   <div class="scroll" id="list"></div>
-  <p class="note" id="saveNote">이 기기에 저장돼요</p>
+  <div class="lfoot">
+    <p class="note" id="saveNote">이 기기에 저장돼요</p>
+    <button class="jarbtn" id="jarBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h6v2c3 1 4.5 3.2 4.5 6v4c0 2.2-1.6 3.5-4 3.5h-7c-2.4 0-4-1.3-4-3.5v-4c0-2.8 1.5-5 4.5-6z"/><path d="M8.5 3h7v3h-7z"/><path d="M12 12.2l.7 1.4 1.5.2-1.1 1 .3 1.5-1.4-.7-1.4.7.3-1.5-1.1-1 1.5-.2z" fill="currentColor" stroke="none"/></svg>별 옮기기</button>
+  </div>
+</section>
+
+<section class="sheet" id="jarSheet" role="dialog" aria-modal="true" aria-labelledby="jTitle">
+  <div class="grab"><div class="handle"></div>
+    <h2 id="jTitle">별 옮기기</h2>
+  </div>
+  <p class="jsub" id="jSub">별을 병에 담아 두면 다른 컴퓨터나 브라우저의 하늘로 옮길 수 있어요.</p>
+  <div class="jars" id="jars">
+    <button class="jcard" id="packBtn"><span class="jart" id="packArt"></span><b>별 담기</b><span id="packInfo"></span></button>
+    <button class="jcard" id="openBtn"><span class="jart" id="openArt"></span><b>별 불러오기</b><span>담아 둔 별병을 열어요</span></button>
+  </div>
+  <div class="jprev" id="jPrev" hidden>
+    <span class="jart" id="jBig"></span>
+    <b id="jCount"></b>
+    <span id="jMeta"></span>
+    <div class="cact"><button class="ghost" id="jBack">다시 고르기</button><button class="primary" id="jGo">하늘에 풀어놓기</button></div>
+  </div>
+  <button class="jlink" id="jPaste">파일 대신 글로 붙여넣기</button>
+  <div class="jpaste" id="jPasteBox" hidden>
+    <textarea id="jText" placeholder="복사해 둔 별병 글을 여기에 붙여넣으세요" aria-label="별병 글"></textarea>
+    <button class="primary" id="jRead" disabled>열어 보기</button>
+  </div>
+  <input type="file" id="jarFile" accept=".stars,.json,application/json,text/plain" class="sr" tabindex="-1">
+  <p class="note" id="jNote">일기, 사진, 별자리 이름이 함께 담겨요</p>
 </section>
 
 <section class="sheet" id="reviewSheet" role="dialog" aria-modal="true" aria-labelledby="rTitle">
@@ -768,13 +836,15 @@ function drawFx(dt) {
 
 /* 별이 날아오르는 연출: 버튼에서 별 자리까지 2차 베지어 곡선을 따라 날아가며 꼬리와 반짝이를 남깁니다.
    도착점은 매 프레임 카메라를 반영해 다시 계산하므로, 확대 상태가 풀리는 동안에도 정확히 내려앉습니다. */
-function launch(st) {
+function launch(st, o = {}) {
   resetCam();
-  const b = $('#writeBtn').getBoundingClientRect();
-  const x0 = b.left + b.width / 2, y0 = b.top + b.height / 2 - 10;
+  // 출발점: 따로 주지 않으면 '일기 쓰기' 버튼. 별병에서 풀어놓을 때는 화면 아래 가운데에서 출발합니다.
+  let x0 = o.x, y0 = o.y;
+  if (x0 == null) { const b = $('#writeBtn').getBoundingClientRect(); x0 = b.left + b.width / 2; y0 = b.top + b.height / 2 - 10; }
   st.flying = true;
-  flights.push({ st, x0, y0, t: 0, dur: reduce ? .5 : 1.9, trail: [], side: st.x > x0 ? -1 : 1 });
-  Snd.whoosh(reduce ? .5 : 1.9);
+  const dur = reduce ? .5 : (o.dur || 1.9);
+  flights.push({ st, x0, y0, t: 0, dur, trail: [], side: o.side || (st.x > x0 ? -1 : 1), onLand: o.onLand });
+  if (!o.quiet) Snd.whoosh(dur);
 }
 function drawFlights(dt) {
   const D = DPR;
@@ -802,8 +872,7 @@ function drawFlights(dt) {
       const st = f.st; st.flying = false; st.appearAt = null; st.popAt = T;
       burst(x1, y1, m.id, reduce ? 0 : 30, 150);
       ripple(x1, y1, m.id, 70, 1.3); ripple(x1, y1, m.id, 130, 2.2);
-      Snd.chime(m);
-      landed(st);
+      if (f.onLand) f.onLand(st, x1, y1); else { Snd.chime(m); landed(st); }
     }
   }
 }
@@ -1045,7 +1114,7 @@ document.addEventListener('visibilitychange', () => {
 /* ── 10. 화면(UI) 공통: 창 열고 닫기 ──────────────────────────────── */
 let open = null, lastFocus = null, reopening = false;
 const scrim = $('#scrim'), comp = $('#compose'), listS = $('#listSheet'), revS = $('#reviewSheet'), card = $('#card'), pop = $('#pop'), ta = $('#cText');
-const PANELS = [comp, listS, revS, card, pop];
+const PANELS = [comp, listS, revS, card, pop, $('#jarSheet')];
 function show(name, panel) {
   lastFocus = document.activeElement;
   open = name; document.body.dataset.open = name;
@@ -1587,7 +1656,209 @@ async function connect() {
   } catch (e) { dbState = 'local'; }
 }
 
-/* ── 19. 시작 ─────────────────────────────────────────────────────── */
+/* ── 19. 별 옮기기: 별병(.stars 파일)에 담고, 다른 하늘에서 풀어놓기 ─────
+   · 별 담기: 일기·사진·별자리 이름을 JSON 한 덩어리로 묶어 '별병-날짜.stars' 파일로 저장합니다.
+       - 데스크톱 앱(Electron): <a download> → 저장 창이 뜹니다(main.js 가 창 제목과 위치를 정함).
+       - 웹(claude.ai): 페이지 안에서 직접 내려받기가 막혀 있어서 downloads 기능을 씁니다.
+       - 둘 다 안 되면 글(텍스트)로 클립보드에 복사해 주고, 다른 곳에서 '글로 붙여넣기'로 엽니다.
+   · 별 불러오기: 파일(또는 글)을 읽어 모양을 하나하나 검사(clean)한 뒤 미리 보여 주고,
+       '하늘에 풀어놓기'를 누르면 이 하늘에 없던 별만 화면 아래에서 하나씩 날아올라 제자리에 앉습니다.
+       같은 id 의 일기가 이미 있으면 더 나중에 고친 쪽을 남깁니다(그 별은 제자리에서 반짝).
+   별병 안의 글은 다른 사람이 만든 파일일 수도 있으므로, 화면에는 항상 textContent 로만 넣습니다. */
+const jarS = $('#jarSheet'), JAR_KIND = 'star-diary/jar';
+let jarPending = null; // 미리 보고 있는 별병: { add:[새 일기], upd:[더 새로 고친 일기], photos:{}, weeks:{}, total }
+
+// 병 그림(SVG). colors = 병 안 점들의 색(기분 색). mode: 'in' 담긴 병, 'out' 뚜껑이 열리고 별이 올라오는 병.
+// 점의 자리는 색 개수로 만든 씨앗 난수라 같은 내용이면 늘 같은 모양입니다.
+function jarSvg(colors, mode, gid) {
+  const r = rng(colors.length * 7919 + (mode === 'out' ? 7 : 13));
+  let dots = '';
+  colors.slice(0, 40).forEach((c, i) => {
+    // 병 몸통(가로 14~50, 세로 30~66) 안쪽, 아래쪽일수록 많이 모이도록 sqrt 로 기울입니다.
+    const y = 66 - Math.sqrt(r()) * 30, half = y < 38 ? 9 : 15, x = 32 + (r() * 2 - 1) * half;
+    dots += `<circle class="jd" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.3 + r() * 1.5).toFixed(1)}" fill="${c}" style="--i:${i}"/>`;
+  });
+  const star = 'M0-4.2L1.1-1.1 4.2 0 1.1 1.1 0 4.2-1.1 1.1-4.2 0-1.1-1.1Z';
+  const rising = mode === 'out' ? [[24, 4], [34, -2], [41, 6]].map(([x, y], i) => `<path class="rs" style="--i:${i}" transform="translate(${x} ${y})" d="${star}"/>`).join('') : '';
+  return `<svg class="jar ${mode}" viewBox="0 0 64 76" aria-hidden="true">
+<defs><radialGradient id="${gid}" cx=".5" cy=".62" r=".55"><stop offset="0" stop-color="#ffe7b0" stop-opacity=".42"/><stop offset="1" stop-color="#ffe7b0" stop-opacity="0"/></radialGradient></defs>
+${rising}<path class="jb" d="M24 19h16v5c8 3 12 9 12 17v19c0 7-5 11-12 11H24c-7 0-12-4-12-11V41c0-8 4-14 12-17z"/>
+<ellipse class="jglow" cx="32" cy="54" rx="19" ry="17" fill="url(#${gid})"/>
+<g>${dots}</g>
+<path class="jhl" d="M17 44c0-5 2-9 6-11"/>
+<g class="lid"><rect x="21" y="10" width="22" height="9" rx="3"/><path d="M26 12v5M32 12v5M38 12v5"/></g></svg>`;
+}
+const moodColors = list => list.map(e => (MOOD[e.mood] || MOOD.calm).color);
+
+function jarView(state) { // 'menu' | 'preview'
+  const pv = state === 'preview';
+  $('#jars').hidden = pv; $('#jPrev').hidden = !pv; $('#jPaste').hidden = pv; $('#jSub').hidden = pv;
+  if (pv) $('#jPasteBox').hidden = true;
+  $('#jNote').textContent = pv ? '이미 있는 별은 그대로 두고, 없는 별만 더해요' : '일기, 사진, 별자리 이름이 함께 담겨요';
+  if (pv) replay($('#jPrev'), 'swap'); else replay($('#jars'), 'swap');
+}
+function openJar() {
+  jarPending = null;
+  const n = entries.length;
+  $('#packArt').innerHTML = jarSvg(moodColors(entries.slice(-40)), 'in', 'jgA');
+  $('#openArt').innerHTML = jarSvg([], 'out', 'jgB');
+  $('#packInfo').textContent = n ? `별 ${n}개를 병 하나에 담아요` : '아직 담을 별이 없어요';
+  $('#packBtn').disabled = !n; $('#packBtn').style.opacity = n ? '' : '.45';
+  $('#packBtn').classList.remove('busy', 'done');
+  $('#jText').value = ''; $('#jRead').disabled = true; $('#jPasteBox').hidden = true;
+  jarView('menu');
+  show('jar', jarS); Snd.whoosh(.6, .06, 300, 1400);
+}
+$('#jarBtn').addEventListener('click', () => { Snd.pop(); switchTo(openJar); });
+
+// ── 담기 ──
+async function packJar() {
+  const photos = {};
+  for (const e of entries) if (e.photo) { const d = await getPhoto(e.id); if (goodPhoto(d)) photos[e.id] = d; }
+  // synced(저장소에 올라갔는지)는 이 기기 사정이라 빼고 담습니다.
+  const list = entries.map(e => { const { synced, ...rest } = e; return rest; });
+  return JSON.stringify({ kind: JAR_KIND, v: 1, at: Date.now(), count: list.length, entries: list, weeks, photos });
+}
+async function saveFile(text, name) {
+  if (window.claude && window.claude.use) {           // 웹(claude.ai) 안
+    let dl = null;
+    try { dl = await window.claude.use('downloads'); } catch (e) {}
+    if (dl) {
+      try { await dl.save({ filename: name, data: text }); return 'saved'; }
+      catch (e) {
+        const c = String(e && (e.code || e.name) || '').toLowerCase();
+        if (/declin|cancel|denied|abort|reject/.test(c)) return 'cancel';
+        try { await dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) }); return 'saved'; } catch (e2) {}
+      }
+    }
+    try { await navigator.clipboard.writeText(text); return 'copied'; } catch (e) { return 'fail'; }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })); // 데스크톱 앱·일반 브라우저
+  const a = el('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return 'saved';
+}
+$('#packBtn').addEventListener('click', async () => {
+  const b = $('#packBtn'); if (!entries.length || b.classList.contains('busy')) return;
+  b.classList.remove('done'); void b.offsetWidth; b.classList.add('busy');
+  // 별이 병 속으로 하나씩 떨어지는 동안 작은 종소리가 이어집니다.
+  const n = Math.min(8, entries.length);
+  for (let i = 0; i < n; i++) setTimeout(() => Snd.sparkle(), 260 + i * 110);
+  const textP = packJar();
+  await new Promise(r => setTimeout(r, reduce ? 0 : 1300));
+  const res = await saveFile(await textP, `별병-${dayKey(new Date())}.stars`);
+  b.classList.remove('busy');
+  if (res === 'saved') { b.classList.add('done'); Snd.bell(MOOD.joy.root * 2, .06, { dur: 3, dry: .4, wet: .9 }); toast(`별 ${entries.length}개를 병에 담았어요`, '#ffe3a6'); }
+  else if (res === 'copied') { b.classList.add('done'); toast('별병을 글로 복사했어요. 다른 곳에서 붙여넣어 열면 돼요', '#ffe3a6'); }
+  else if (res === 'fail') toast('별병을 저장하지 못했어요', '#ffb3d2');
+});
+
+// ── 불러오기: 읽고 검사해서 미리 보기 ──
+function readJar(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { return null; }
+  if (!o || typeof o !== 'object' || o.kind !== JAR_KIND || !Array.isArray(o.entries)) return null;
+  const have = new Map(entries.map(e => [e.id, e])), seen = new Set(), add = [], upd = [];
+  for (const raw of o.entries.slice(0, 20000)) {
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !/^e[0-9a-z]{4,40}$/i.test(raw.id) || seen.has(raw.id)) continue;
+    if (typeof raw.text !== 'string' || !raw.text.trim()) continue;
+    seen.add(raw.id);
+    const e = clean({ ...raw, synced: false }, raw.id), old = have.get(e.id);
+    if (!old) add.push(e);
+    else if ((e.edited || e.ts) > (old.edited || old.ts)) upd.push(e);
+  }
+  const photos = {};
+  if (o.photos && typeof o.photos === 'object') for (const e of [...add, ...upd]) if (e.photo) { if (goodPhoto(o.photos[e.id])) photos[e.id] = o.photos[e.id]; else delete e.photo; }
+  return { add: add.sort((a, b) => a.ts - b.ts), upd, photos, weeks: cleanWeeks(o.weeks), total: seen.size };
+}
+const fmtYMD = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+function previewJar(j) {
+  jarPending = j;
+  const all = [...j.add, ...j.upd];
+  $('#jBig').innerHTML = jarSvg(moodColors(all.length ? all : []), 'in', 'jgC');
+  const fresh = j.add.length, same = j.total - fresh - j.upd.length;
+  $('#jCount').textContent = `별 ${j.total}개가 들어 있어요`;
+  let meta;
+  if (fresh || j.upd.length) {
+    const ts = all.map(e => e.ts), a = fmtYMD.format(new Date(Math.min(...ts))), b = fmtYMD.format(new Date(Math.max(...ts)));
+    meta = [fresh ? `새 별 ${fresh}개` : '', j.upd.length ? `더 새로 고친 별 ${j.upd.length}개` : '', same > 0 ? `이미 있는 별 ${same}개` : ''].filter(Boolean).join(' · ');
+    meta += '\n' + (a === b ? a : `${a} ~ ${b}`);
+  } else meta = '이 하늘에 이미 다 있는 별이에요';
+  $('#jMeta').textContent = meta; $('#jMeta').style.whiteSpace = 'pre-line';
+  const go = $('#jGo'); go.disabled = !(fresh || j.upd.length); go.textContent = fresh ? '하늘에 풀어놓기' : j.upd.length ? '새로 고친 내용 받기' : '풀어놓을 별이 없어요';
+  jarView('preview');
+  Snd.bell(MOOD.calm.root * 2, .05, { dur: 3, dry: .4, wet: .9 });
+}
+function tryOpen(text) {
+  const j = readJar(text);
+  if (!j) { toast('별병 파일이 아닌 것 같아요', '#ffb3d2'); Snd.whoosh(.5, .05, 900, 300); return false; }
+  previewJar(j); return true;
+}
+$('#openBtn').addEventListener('click', () => { Snd.pop(); $('#jarFile').value = ''; $('#jarFile').click(); });
+$('#jarFile').addEventListener('change', () => {
+  const f = $('#jarFile').files && $('#jarFile').files[0]; if (!f) return;
+  if (f.size > 80 * 1024 * 1024) { toast('파일이 너무 커요', '#ffb3d2'); return; }
+  const fr = new FileReader();
+  fr.onload = () => tryOpen(String(fr.result || ''));
+  fr.onerror = () => toast('파일을 읽지 못했어요', '#ffb3d2');
+  fr.readAsText(f);
+});
+$('#jPaste').addEventListener('click', () => { const box = $('#jPasteBox'); box.hidden = !box.hidden; if (!box.hidden) { replay(box, 'swap'); $('#jText').focus(); } });
+$('#jText').addEventListener('input', () => { $('#jRead').disabled = !$('#jText').value.trim(); });
+$('#jRead').addEventListener('click', () => { if (tryOpen($('#jText').value.trim())) $('#jText').value = ''; });
+$('#jBack').addEventListener('click', () => { Snd.pop(); jarPending = null; $('#openArt').innerHTML = jarSvg([], 'out', 'jgB'); jarView('menu'); });
+
+// ── 풀어놓기: 화면 아래 가운데의 '열린 병'에서 별이 하나씩 날아올라 제자리에 앉습니다 ──
+$('#jGo').addEventListener('click', () => {
+  const j = jarPending; if (!j || (!j.add.length && !j.upd.length)) return;
+  jarPending = null;
+  for (const [id, d] of Object.entries(j.photos)) putPhoto(id, d);
+  // 별자리 이름: 이 하늘에 이름이 없는 주만 채웁니다.
+  let wk = 0;
+  for (const [k, v] of Object.entries(j.weeks)) if (!weeks[k]) { weeks[k] = v; wk++; }
+  if (wk) { ls.set(K.weeks, weeks); metaDirty = true; pushMeta(); }
+  // 더 새로 고친 일기: 내용만 바꾸고 제자리에서 반짝.
+  for (const e of j.upd) {
+    const i = entries.findIndex(o => o.id === e.id); if (i < 0) continue;
+    entries[i] = e; push(e);
+    const st = stars.get(e.id); if (st) { st.e = e; place(st); st.popAt = T + .6; }
+  }
+  // 새 일기: 목록에 넣고, 별은 '날아가는 중'으로 만들어 두었다가 차례로 띄웁니다.
+  const add = j.add;
+  for (const e of add) { deleted.delete(e.id); entries.push(e); push(e); }
+  entries.sort((a, b) => a.ts - b.ts); saveLocal();
+  const flyN = reduce ? 0 : Math.min(add.length, 48); // 너무 많으면 앞의 48개만 날리고 나머지는 스르륵 나타나게
+  const sts = add.map((e, i) => { const st = addStar(e, i < flyN ? null : T + 1.2 + (i - flyN) * .015); if (i < flyN) st.flying = true; return st; });
+  hideAll();
+  const gap = flyN > 1 ? Math.min(.22, 3.2 / flyN) : 0;
+  let landedN = 0, lastChime = 0;
+  const finish = () => {
+    buildMilkyWay(entries.length); stat(true); findAnniv();
+    const msg = add.length ? `별 ${add.length}개가 하늘로 돌아왔어요` : `일기 ${j.upd.length}개를 새로 고쳤어요`;
+    toast(msg, '#ffe3a6'); Snd.bell(MOOD.joy.root * 2, .07, { dur: 4, dry: .4, wet: 1 });
+  };
+  setTimeout(() => {
+    if (!flyN) { finish(); return; }
+    const x0 = W / 2, y0 = H - 60;
+    ripple(x0, y0, 'gold', 90, 1.6); burst(x0, y0, 'white', 26, 120); Snd.whoosh(1.4, .12, 300, 2400);
+    sts.slice(0, flyN).forEach((st, i) => setTimeout(() => {
+      launch(st, { x: x0 + (Math.random() - .5) * 30, y: y0, dur: 1.6 + Math.random() * .5, side: i % 2 ? 1 : -1, quiet: true, onLand: s => {
+        const now = performance.now();
+        if (now - lastChime > 140) { lastChime = now; Snd.chime(MOOD[s.e.mood]); }
+        if (++landedN % 6 === 0 && landedN < flyN) buildMilkyWay(entries.length - (add.length - landedN)); // 은하수가 조금씩 짙어짐
+        if (landedN === flyN) finish();
+      } });
+    }, i * gap * 1000));
+  }, reduce ? 50 : 420);
+});
+
+// 데스크톱 앱: 별병(.stars) 파일을 두 번 눌러 열면 main.js 가 파일 내용을 이 함수로 넘겨 줍니다.
+// 열려 있던 창은 닫고 '별 옮기기' 창을 연 뒤 바로 미리 보기를 보여 줍니다.
+window.__openJar = text => {
+  const go = () => { if (open !== 'jar') openJar(); setTimeout(() => tryOpen(String(text)), reduce ? 0 : 360); };
+  if (open && open !== 'jar') switchTo(go); else go();
+};
+
+/* ── 20. 시작 ─────────────────────────────────────────────────────── */
 function start() {
   const probe = el('div'); probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px)';
   document.body.append(probe); SAFE_T = probe.offsetHeight; probe.remove();

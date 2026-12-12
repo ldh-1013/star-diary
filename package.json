@@ -1,14 +1,14 @@
 {
   "name": "star-diary",
   "productName": "별이 되는 일기",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "일기를 쓰면 밤하늘의 별이 되는 데스크톱 일기장",
   "main": "main.js",
   "author": "마스터리",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable --x64 --publish never"
+    "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -19,14 +19,54 @@
     "productName": "별이 되는 일기",
     "executableName": "StarDiary",
     "copyright": "© 2026 마스터리",
-    "files": ["main.js", "app/**/*", "build/icon.png"],
-    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
     "win": {
       "icon": "build/icon.ico",
-      "target": [{ "target": "portable", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
-    "portable": { "artifactName": "StarDiary-${version}.exe" },
     "asar": true,
-    "compression": "maximum"
+    "compression": "maximum",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "별이 되는 일기",
+      "uninstallDisplayName": "별이 되는 일기",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerLanguages": [
+        "ko_KR"
+      ],
+      "language": "1042",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "StarDiary-Setup-${version}.exe"
+    },
+    "fileAssociations": [
+      {
+        "ext": "stars",
+        "name": "StarDiaryJar",
+        "description": "별이 되는 일기 별병",
+        "icon": "build/icon.ico",
+        "role": "Viewer"
+      }
+    ]
   }
 }

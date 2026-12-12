@@ -1,4 +1,4 @@
-# main 에 올릴 때마다 윈도우에서 exe 를 만들고, 실제로 켜서 일기를 하나 써 본 뒤,
+# main 에 올릴 때마다 윈도우에서 설치용 exe 를 만들고, 실제로 켜서 일기 쓰기와 별 옮기기를 해 보고, 설치까지 해 본 뒤,
 # package.json 의 version 으로 된 릴리스(v1.0.0 등)가 아직 없으면 새 릴리스를 만들어 exe 를 붙입니다.
 # 버전을 올리지 않고 올린 커밋은 빌드와 확인만 하고 릴리스는 건드리지 않습니다.
 name: build-windows
@@ -25,37 +25,54 @@ jobs:
       - name: 의존성 설치
         run: npm ci
 
-      - name: exe 만들기 (portable 한 파일 + 확인용 폴더판)
-        run: npx electron-builder --win portable dir --x64 --publish never
+      - name: 설치 파일 만들기 (설치용 exe + 확인용 폴더판)
+        run: npx electron-builder --win nsis dir --x64 --publish never
 
-      - name: 확인 1 - 앱을 켜서 일기를 하나 써 보고 화면 찍기
+      - name: 확인 1 - 앱을 켜서 일기 쓰기, 별병 담기, 별병 풀어놓기까지 해 보고 화면 찍기
         shell: pwsh
         run: |
           $exe = Join-Path $PWD 'dist\win-unpacked\StarDiary.exe'
           $out = Join-Path $PWD 'smoke'
           $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test', "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
+          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
           Get-Content (Join-Path $out 'result.json')
           $r = Get-Content (Join-Path $out 'result.json') | ConvertFrom-Json
           if (-not $r.ok) { throw 'smoke test failed' }
 
-      - name: 확인 2 - exe 한 파일만으로 켜지는지
+      - name: 확인 2 - 설치 파일로 설치하고, 바로가기와 별병 연결을 확인하고, 설치된 앱 켜 보기
         shell: pwsh
         run: |
-          $exe = Get-ChildItem dist -Filter 'StarDiary-*.exe' | Select-Object -First 1
-          "portable exe: $($exe.Name)  $([math]::Round($exe.Length / 1MB, 1)) MB"
-          $p = Start-Process -FilePath $exe.FullName -PassThru
-          Start-Sleep -Seconds 30
-          $app = Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue
-          if (-not $app) { throw 'portable exe did not start the app' }
-          "running: $($app.Count) process(es)"
-          $app | Stop-Process -Force
-          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          $setup = Get-ChildItem dist -Filter 'StarDiary-Setup-*.exe' | Select-Object -First 1
+          "installer: $($setup.Name)  $([math]::Round($setup.Length / 1MB, 1)) MB"
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'StarDiary.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { throw 'app was not installed' }
+          "installed at: $($app.FullName)"
+          $lnk = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter '*.lnk' | Where-Object { $_.Name -like '*별*' }
+          if (-not $lnk) { throw 'desktop shortcut missing' }
+          "desktop shortcut: $($lnk.Name)"
+          $menu = Get-ChildItem ([Environment]::GetFolderPath('Programs')) -Recurse -Filter '*.lnk' | Where-Object { $_.Name -like '*별*' }
+          if (-not $menu) { throw 'start menu shortcut missing' }
+          "start menu shortcut: $($menu.Name)"
+          $assoc = (Get-Item 'HKCU:\Software\Classes\.stars' -ErrorAction SilentlyContinue)
+          if (-not $assoc) { throw '.stars file association missing' }
+          ".stars -> $($assoc.GetValue(''))"
+          $uninst = Get-ChildItem $app.DirectoryName -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if (-not $uninst) { throw 'uninstaller missing' }
+          "uninstaller: $($uninst.Name)"
+          Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          Start-Process -FilePath $app.FullName
+          Start-Sleep -Seconds 20
+          $run = Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue
+          if (-not $run) { throw 'installed app did not start' }
+          "installed app running: $($run.Count) process(es)"
+          $run | Stop-Process -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: StarDiary-exe
-          path: dist/StarDiary-*.exe
+          name: StarDiary-setup
+          path: dist/StarDiary-Setup-*.exe
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -72,6 +89,6 @@ jobs:
           $ver = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
           gh release view $ver *> $null
           if ($LASTEXITCODE -eq 0) { "release $ver already exists, skipping"; exit 0 }
-          $exe = (Get-ChildItem dist -Filter 'StarDiary-*.exe' | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem dist -Filter 'StarDiary-Setup-*.exe' | Select-Object -First 1).FullName
           # --target 으로 지금 커밋에 태그를 붙이며 릴리스를 만듭니다.
           gh release create $ver $exe --target $env:GITHUB_SHA --title "별이 되는 일기 $ver" --notes-file RELEASE_NOTES.md
