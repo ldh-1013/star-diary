@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 SRC = 'build/icon-source.png'
 SIZE = 1024
-RADIUS_RATIO = 0.245   # 원본 그림의 모서리 반지름 / 한 변 길이 (원본에서 잰 값)
+RADIUS_RATIO = 0.226   # 원본 그림의 모서리 반지름 / 한 변 길이 (2026-12-13 새 그림에서 잰 값: 반지름 약 246px / 한 변 약 1090px)
 INSET = 6              # 가장자리의 어두운 테두리가 남지 않게 마스크를 조금 안쪽으로
 
 im = Image.open(SRC).convert('RGB')
