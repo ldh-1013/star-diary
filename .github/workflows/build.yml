@@ -14,6 +14,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    # 시험 중 하나가 멈춰도 몇 시간씩 묶이지 않도록 작업 전체 시간을 제한합니다.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +31,7 @@ jobs:
         run: npx electron-builder --win nsis dir --x64 --publish never
 
       - name: 확인 1 - 앱을 켜서 일기 쓰기, 별병 담기, 별병 풀어놓기까지 해 보고 화면 찍기
+        timeout-minutes: 6
         shell: pwsh
         run: |
           $exe = Join-Path $PWD 'dist\win-unpacked\StarDiary.exe'
@@ -40,6 +43,7 @@ jobs:
           if (-not $r.ok) { throw 'smoke test failed' }
 
       - name: 확인 2 - 설치 파일로 설치하고, 바로가기와 별병 연결을 확인하고, 설치된 앱 켜 보기
+        timeout-minutes: 8
         shell: pwsh
         run: |
           $setup = Get-ChildItem dist -Filter 'StarDiary-Setup-*.exe' | Select-Object -First 1
@@ -70,6 +74,7 @@ jobs:
           $run | Stop-Process -Force
 
       - name: 확인 3 - 사용자처럼 켰을 때 화면이 실제로 그려지는지 (설치 마침 직후 / 시작 메뉴 / exe 직접)
+        timeout-minutes: 10
         shell: pwsh
         run: |
           # 앱은 켜질 때마다 %APPDATA%\별이 되는 일기\logs\main.log 에 기록을 남기고,
@@ -100,6 +105,7 @@ jobs:
           if ($bad.Count) { throw "window did not render: $($bad -join ', ')" }
 
       - name: 확인 4 - 그래픽 가속 문제를 일부러 만들어서 앱이 스스로 가속을 끄고 다시 켜지는지
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $dir = Join-Path $env:APPDATA '별이 되는 일기'
