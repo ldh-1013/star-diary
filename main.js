@@ -146,7 +146,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      spellcheck: false // 한글 일기에 빨간 밑줄이 생기지 않도록
+      spellcheck: false, // 한글 일기에 빨간 밑줄이 생기지 않도록
+      // 오래 최소화한 뒤 소리 장치를 새로 만들 때, 클릭을 기다리지 않고 바로 소리가 나도록 합니다.
+      autoplayPolicy: 'no-user-gesture-required'
     }
   });
 

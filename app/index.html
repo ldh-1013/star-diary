@@ -505,7 +505,21 @@ const cleanWeeks = o => { const w = {}; if (o && typeof o === 'object') for (con
 let entries = (ls.get(K.entries, []) || []).filter(o => o && o.id).map(o => clean(o));
 let deleted = new Set(ls.get(K.del, []) || []);
 let weeks = cleanWeeks(ls.get(K.weeks, {}));
-const saveLocal = () => { ls.set(K.entries, entries); ls.set(K.del, [...deleted]); };
+/* 이 기기에 저장. 저장 공간이 모자라 실패하면 조용히 넘어가지 않고 알려 주고,
+   사진을 큰 저장소(IndexedDB)로 옮겨 자리를 만든 뒤 한 번 더 저장합니다. */
+let saveWarned = 0;
+function saveLocal() {
+  const ok = ls.set(K.entries, entries) && ls.set(K.del, [...deleted]);
+  if (!ok && Date.now() - saveWarned > 5000) {
+    saveWarned = Date.now();
+    if (typeof toast === 'function') toast('저장 공간이 모자라요. 자리를 만들어 다시 저장하는 중이에요', '#ffb3d2');
+    if (typeof movePhotosOut === 'function') movePhotosOut().then(() => {
+      const again = ls.set(K.entries, entries) && ls.set(K.del, [...deleted]);
+      if (typeof toast === 'function') toast(again ? '다시 저장했어요' : '이 기기에 일기를 저장하지 못했어요. 별 옮기기로 별병에 담아 두세요', again ? '#bdf0c8' : '#ffb3d2');
+    });
+  }
+  return ok;
+}
 let col = null, metaRef = null, photoCol = null, dbState = 'local', metaLoaded = false, metaDirty = false;
 const photoCache = new Map();
 
@@ -679,8 +693,13 @@ function place(st) {
 
 function resize(force) {
   const w = innerWidth, h = innerHeight;
-  // 입력 중 키보드 때문에 높이만 바뀌면 하늘을 다시 그리지 않습니다(별이 튀지 않게).
-  if (!force && w === W && (open === 'compose' || Math.abs(h - H) < 120)) return;
+  // 최소화된 동안에는 크기가 0 근처로 보고될 수 있어서 무시합니다(돌아오면 다시 맞춤).
+  if (w < 50 || h < 50) return;
+  // 휴대폰에서 입력 중 키보드 때문에 높이만 바뀌면 하늘을 다시 그리지 않습니다(별이 튀지 않게).
+  // PC(마우스)에서는 창 높이를 조금만 바꿔도 다시 그려야 하늘이 늘어나 보이지 않습니다.
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (!force && w === W && h === H) return;
+  if (!force && touch && w === W && (open === 'compose' || Math.abs(h - H) < 120)) return;
   W = w; H = h; MIN = Math.min(W, H);
   DPR = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4e6 / (W * H)));
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
@@ -911,7 +930,7 @@ function drawShooting(dt) {
 const PENTA = [880, 987.77, 1108.73, 1318.51, 1479.98, 1760];
 const Snd = {
   ctx: null, on: ls.get(K.sound, true) !== false, vol: clamp(+ls.get(K.vol, 85) / 100, 0, 1), bedId: BEDS.some(b => b.id === ls.get(K.bed, 'wind')) ? ls.get(K.bed, 'wind') : 'wind',
-  bedNow: null, lastTick: 0,
+  bedNow: null, lastTick: 0, _tw: false, _lastReset: -Infinity, _verifying: false, _sleepT: null, _s: null,
   init() {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -923,8 +942,46 @@ const Snd = {
     this.verb = c.createConvolver(); this.verb.buffer = this.ir(3.6, 2.6);
     const wet = c.createGain(); wet.gain.value = .9; this.verb.connect(wet); wet.connect(this.master);
     this.white = this.noise(2, false); this.brown = this.noise(6, true);
-    this.pad(); this.setBed(this.bedId, true); this.twinkles();
+    this.pad(); this.setBed(this.bedId, true);
+    if (!this._tw) { this._tw = true; this.twinkles(); } // 반짝이 소리 타이머는 한 번만 돌립니다(다시 만들어도 겹치지 않게).
     this.fade(this.on ? this.vol : 0, 3);
+    // 창을 보고 있는데 브라우저나 윈도우가 소리를 멈추면(장치 바뀜, 잠자기 등) 바로 다시 깨웁니다.
+    c.onstatechange = () => { if (c === this.ctx && this.on && !document.hidden && c.state !== 'running' && c.state !== 'closed') this.wake(); };
+  },
+  /* 소리 깨우기: 창이 다시 보이거나, 누르거나, 키를 칠 때 부릅니다.
+     멈춰 있으면 다시 켜고, 크기가 0으로 내려가 있으면 원래 크기로 올립니다.
+     그런 다음 1.5초 뒤에 '정말 소리 시계가 흐르는지' 확인해서, 안 흐르면 소리를 통째로 새로 만듭니다.
+     (오래 최소화했다 돌아오면 윈도우의 소리 장치가 잠들어 있어서, 다시 켜도 시계가 멈춘 채 조용한 경우가 있습니다.) */
+  wake() {
+    const c = this.ctx;
+    if (!c || !this.on || document.hidden) return;
+    if (c.state === 'closed') return this.reset('closed');
+    clearTimeout(this._sleepT);
+    if (c.state !== 'running') { const r = c.resume(); if (r && r.catch) r.catch(() => {}); }
+    if (c.state !== 'running' || Math.abs(this.master.gain.value - this.vol) > .01) this.fade(this.vol, 1.2);
+    this.verify();
+  },
+  verify() {
+    const c = this.ctx; if (!c || this._verifying) return;
+    this._verifying = true;
+    const t0 = c.currentTime, w0 = performance.now();
+    setTimeout(() => {
+      this._verifying = false;
+      if (c !== this.ctx || document.hidden || !this.on) return;
+      const wall = (performance.now() - w0) / 1000, moved = c.currentTime - t0;
+      if (wall < 4 && (c.state !== 'running' || moved < wall * .5)) this.reset(c.state + ', clock moved ' + moved.toFixed(2) + 's');
+    }, 1500);
+  },
+  // 소리를 통째로 새로 만듭니다(같은 배경 소리, 같은 크기로 서서히 다시 들어옵니다). 15초에 한 번까지만.
+  reset(why) {
+    const now = performance.now(); if (now - this._lastReset < 15000) return; this._lastReset = now;
+    const old = this.ctx, oldBed = this.bedNow;
+    this.ctx = null; this.bedNow = null; this.master = null;
+    if (oldBed) { try { oldBed.stop(); } catch (e) {} }
+    if (old) { try { old.onstatechange = null; const r = old.close(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+    this.init();
+    if (this.ctx && this.ctx.state !== 'running') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); }
+    window.__soundResets = (window.__soundResets || 0) + 1; window.__soundResetWhy = why;
   },
   ir(sec, decay) {
     const c = this.ctx, len = Math.round(c.sampleRate * sec), b = c.createBuffer(2, len, c.sampleRate);
@@ -1040,7 +1097,7 @@ const Snd = {
     this.padG.gain.cancelScheduledValues(t); this.padG.gain.setValueAtTime(this.padG.gain.value, t); this.padG.gain.linearRampToValueAtTime(padLevel, t + (first ? 7 : 2));
   },
   ready() { return this.ctx && this.on && this.ctx.state === 'running'; },
-  fade(v, s) { const g = this.master.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + s); },
+  fade(v, s) { if (!this.ctx || !this.master) return; const g = this.master.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + s); },
   setVol(v) { this.vol = v; ls.set(K.vol, Math.round(v * 100)); if (this.ctx && this.on) this.fade(v, .15); },
   bell(f, vol, o = {}) {
     if (!this.ready()) return;
@@ -1096,20 +1153,35 @@ const Snd = {
   sparkle() { this.bell(PENTA[Math.floor(Math.random() * PENTA.length)], .035, { pan: Math.random() - .5, dur: 2.6, dry: .3, wet: 1 }); },
   setOn(b) {
     this.on = b; ls.set(K.sound, b);
-    if (b) { this.init(); if (this.ctx) { this.ctx.resume(); this.fade(this.vol, .8); } }
+    if (b) { this.init(); if (this.ctx) { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); this.fade(this.vol, .8); this.verify(); } }
     else if (this.ctx) this.fade(0, .5);
     soundUI();
   }
 };
-function unlock() { if (Snd.on) { Snd.init(); if (Snd.ctx && Snd.ctx.state !== 'running') Snd.ctx.resume(); } }
+function unlock() { if (Snd.on) { if (!Snd.ctx) Snd.init(); else Snd.wake(); } }
 addEventListener('pointerdown', unlock, true);
 addEventListener('keydown', unlock, true);
 addEventListener('click', unlock, true);
+/* 창이 가려지면(최소화 등) 소리를 0.3초 동안 줄이고, 20초 넘게 가려져 있으면 소리 장치를 쉬게 합니다.
+   다시 보이면 wake() 로 깨우고 정말 흐르는지 확인합니다. */
 document.addEventListener('visibilitychange', () => {
   if (!Snd.ctx) return;
-  if (document.hidden) { Snd.fade(0, .3); setTimeout(() => { if (document.hidden) Snd.ctx.suspend(); }, 400); }
-  else if (Snd.on) { Snd.ctx.resume(); Snd.fade(Snd.vol, 1.2); }
+  if (document.hidden) {
+    Snd.fade(0, .3); clearTimeout(Snd._sleepT);
+    Snd._sleepT = setTimeout(() => { if (document.hidden && Snd.ctx) { const r = Snd.ctx.suspend(); if (r && r.catch) r.catch(() => {}); } }, 20000);
+  } else Snd.wake();
 });
+addEventListener('focus', () => Snd.wake());
+addEventListener('pageshow', () => Snd.wake());
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => setTimeout(() => Snd.wake(), 800));
+// 창을 보고 있는 동안 4초마다: 소리 시계가 제대로 흐르는지 봅니다. 멈췄으면 소리를 새로 만듭니다.
+setInterval(() => {
+  const c = Snd.ctx;
+  if (!c || !Snd.on || document.hidden) { Snd._s = null; return; }
+  if (c.state !== 'running') { Snd._s = null; Snd.wake(); return; }
+  const s = { w: performance.now(), t: c.currentTime }, p = Snd._s; Snd._s = s;
+  if (p && s.w - p.w < 6000 && s.t - p.t < (s.w - p.w) / 1000 * .5) Snd.reset('clock stalled');
+}, 4000);
 
 /* ── 10. 화면(UI) 공통: 창 열고 닫기 ──────────────────────────────── */
 let open = null, lastFocus = null, reopening = false;
@@ -1461,7 +1533,7 @@ for (const sh of [comp, listS, revS]) {
     sh.style.transform = `translateY(${dy > 0 ? dy : dy * .25}px)`;
   });
   const end = () => { if (!drag) return; drag = false; sh.style.transition = ''; if (dy > 110 || v > .6) hideAll(); else sh.style.transform = ''; };
-  grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
+  grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end); grab.addEventListener('lostpointercapture', end);
 }
 
 // 휴대폰 키보드가 올라오면 보이는 영역(visualViewport)만큼 창을 들어 올립니다.
@@ -1510,6 +1582,13 @@ function endPointer(e) {
   tap(e.clientX, e.clientY);
 }
 cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
+/* 누르는 도중에 창이 최소화되거나 다른 창으로 넘어가면 '손을 뗐다'는 신호가 오지 않을 때가 있습니다.
+   그러면 손가락 하나가 계속 눌린 것으로 남아, 다음 클릭을 '두 손가락 확대'로 오해해서 누르기가 안 먹습니다.
+   그래서 붙잡기가 풀리거나(lostpointercapture), 창이 가려지거나 포커스를 잃으면 손가락 기록을 비웁니다. */
+function clearPointers() { pts.clear(); pinching = false; gesture = null; }
+cv.addEventListener('lostpointercapture', e => { if (pts.has(e.pointerId)) { pts.delete(e.pointerId); if (pts.size < 2) pinching = false; if (!pts.size) gesture = null; } });
+addEventListener('blur', clearPointers);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearPointers(); });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, camT.s * Math.exp(-e.deltaY * .0015)); }, { passive: false });
 
 function tap(x, y) {
@@ -1587,24 +1666,67 @@ function push(e) {
     .catch(err => { if (err && err.code === 'quota_exceeded') toast('저장 공간이 가득 찼어요', '#ffb3d2'); });
   if (e.photo) pushPhoto(e.id);
 }
-// 사진: 메모리 → 기기 → 계정 저장소 순서로 찾습니다.
+/* 사진 저장소.
+   예전에는 사진을 localStorage 에 넣었는데, 이곳은 5MB 남짓이라 사진이 30장쯤 쌓이면 가득 차서
+   그 뒤로는 일기 글까지 저장이 안 되는 문제가 있었습니다. 그래서 사진은 훨씬 큰 IndexedDB 에 둡니다.
+   IndexedDB 를 쓸 수 없는 곳(일부 웹 환경)에서는 예전처럼 localStorage 를 씁니다.
+   찾는 순서: 메모리 → IndexedDB → localStorage(예전 사진) → 계정 저장소. */
+const photoDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise(res => {
+    try {
+      const r = indexedDB.open('starDiary', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos');
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  }));
+  // 작업 하나를 실행하고 결과를 돌려줍니다. 실패하면 undefined.
+  const run = async (mode, fn) => {
+    const db = await open(); if (!db) return undefined;
+    return new Promise(res => {
+      try {
+        const t = db.transaction('photos', mode), req = fn(t.objectStore('photos'));
+        t.oncomplete = () => res(mode === 'readonly' ? req.result : true);
+        t.onerror = t.onabort = () => res(undefined);
+      } catch (e) { res(undefined); }
+    });
+  };
+  return { get: id => run('readonly', s => s.get(id)), put: (id, v) => run('readwrite', s => s.put(v, id)), del: id => run('readwrite', s => s.delete(id)) };
+})();
 function putPhoto(id, data) {
   photoCache.set(id, data);
-  const okLocal = ls.set(K.photo + id, data);
-  if (photoCol) pushPhoto(id); else if (!okLocal) toast('이 기기에 사진을 둘 자리가 부족해요', '#ffb3d2');
+  photoDB.put(id, data).then(ok => {
+    if (ok) { ls.del(K.photo + id); }
+    else if (!ls.set(K.photo + id, data) && !photoCol) toast('이 기기에 사진을 둘 자리가 부족해요', '#ffb3d2');
+  });
+  if (photoCol) pushPhoto(id);
 }
-function pushPhoto(id) {
-  const data = photoCache.get(id) || ls.get(K.photo + id, null);
+async function pushPhoto(id) {
+  const data = photoCache.get(id) || await photoDB.get(id) || ls.get(K.photo + id, null);
   if (photoCol && goodPhoto(data)) photoCol.doc(id).set({ data }).catch(() => {});
 }
-function dropPhoto(id) { photoCache.delete(id); ls.del(K.photo + id); if (photoCol) photoCol.doc(id).delete().catch(() => {}); }
+function dropPhoto(id) { photoCache.delete(id); ls.del(K.photo + id); photoDB.del(id); if (photoCol) photoCol.doc(id).delete().catch(() => {}); }
 async function getPhoto(id) {
   if (photoCache.has(id)) return photoCache.get(id);
+  const inDB = await photoDB.get(id);
+  if (goodPhoto(inDB)) { photoCache.set(id, inDB); return inDB; }
   const local = ls.get(K.photo + id, null);
   if (goodPhoto(local)) { photoCache.set(id, local); return local; }
   if (!photoCol) return null;
-  try { const s = await photoCol.doc(id).get(); const d = s.exists && s.data(); if (d && goodPhoto(d.data)) { photoCache.set(id, d.data); ls.set(K.photo + id, d.data); return d.data; } } catch (e) {}
+  try { const s = await photoCol.doc(id).get(); const d = s.exists && s.data(); if (d && goodPhoto(d.data)) { photoCache.set(id, d.data); photoDB.put(id, d.data); return d.data; } } catch (e) {}
   return null;
+}
+// 예전 버전이 localStorage 에 넣어 둔 사진을 IndexedDB 로 옮깁니다(옮기기에 성공한 것만 지움).
+async function movePhotosOut() {
+  let keys = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(K.photo)) keys.push(k); } } catch (e) { return 0; }
+  let moved = 0;
+  for (const k of keys) {
+    const data = ls.get(k, null);
+    if (!goodPhoto(data)) continue;
+    if (await photoDB.put(k.slice(K.photo.length), data)) { ls.del(k); moved++; }
+  }
+  return moved;
 }
 // 별자리 이름: 저장소에서 한 번 읽은 뒤에만 씁니다(읽기 전에 덮어쓰지 않도록).
 function pushMeta() { if (metaRef && metaLoaded && metaDirty) { metaDirty = false; metaRef.set({ weeks }).catch(() => { metaDirty = true; }); } }
@@ -1867,7 +1989,15 @@ function start() {
   entries = []; applyEntries(intro, true);
   newestId = intro.length ? intro[intro.length - 1].id : null;
   addEventListener('resize', () => { clearTimeout(start._r); start._r = setTimeout(() => resize(), 150); });
-  setInterval(() => { const m = moonNow(); if (Math.abs(m.age - moon.age) > .2) buildMoon(); }, 60000);
+  // 1분마다: 달 모양을 맞추고, 자정이 지나 날짜가 바뀌었으면 '1년 전 오늘'을 다시 찾습니다.
+  let today = dayKey(new Date());
+  const dayCheck = () => { const d = dayKey(new Date()); if (d !== today) { today = d; findAnniv(); } };
+  setInterval(() => { const m = moonNow(); if (Math.abs(m.age - moon.age) > .2) buildMoon(); dayCheck(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { dayCheck(); const m = moonNow(); if (Math.abs(m.age - moon.age) > .2) buildMoon(); } });
+  // 앱을 닫거나 새로 고치기 직전에 쓰던 글을 저장합니다(입력 뒤 0.4초 기다리는 사이에 닫아도 남게).
+  addEventListener('pagehide', () => { if (open === 'compose') saveDraft(); });
+  addEventListener('beforeunload', () => { if (open === 'compose') saveDraft(); });
+  setTimeout(() => movePhotosOut(), 4000);
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
   connect();
 }
