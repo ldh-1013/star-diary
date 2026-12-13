@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>별이 되는 일기</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /*
@@ -253,6 +253,82 @@ body[data-open=card] #sky{transform:scale(.98)}
 body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .top,body[data-open=jar] .top{opacity:.35;transform:translateY(-6px)}
 .toast.show i{animation:pop .7s var(--spring)}
 @media (prefers-reduced-motion:reduce){*,*::before{transition-duration:.01ms!important;animation:none!important}}
+/* ── 1.2 새 기능 ────────────────────────────────────────────────
+   찾기 골라 보기(칩), 미래로 보내는 별(날짜 줄), 소원 창, 오르골 버튼, 간직하기 버튼, 설정 창, 영상 창 */
+.filt{display:flex;gap:6px;overflow-x:auto;flex:none;margin:0 -22px 6px;padding:2px 22px 6px;scrollbar-width:none}
+.filt::-webkit-scrollbar{display:none}
+.filt:empty{display:none}
+.fc{height:40px;padding:0 14px;border-radius:20px;display:inline-flex;align-items:center;gap:7px;font-size:14px;background:var(--chip);color:var(--sub);border:1px solid transparent;white-space:nowrap;flex:none;transition:background .35s var(--soft),border-color .35s,color .35s,transform .5s var(--spring)}
+.fc:active{transform:scale(.93)}
+.fc i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.fc svg{width:16px;height:16px}
+.fc[aria-pressed=true]{background:color-mix(in srgb,var(--c,#ffe3a6) 18%,transparent);border-color:color-mix(in srgb,var(--c,#ffe3a6) 55%,transparent);color:var(--ink)}
+.fc[aria-pressed=true] i{animation:pop .7s var(--spring)}
+.fsel{height:40px;border-radius:20px;background:var(--chip);color:var(--sub);border:1px solid transparent;padding:0 12px;font:14px 'Pretendard Variable',Pretendard,system-ui,sans-serif;flex:none;cursor:pointer}
+.fsel.on{color:var(--ink);border-color:rgba(255,227,166,.45);background:rgba(255,227,166,.1)}
+.fsel option{background:#16183a;color:#f1f2ff}
+.lcount{font-size:13px;color:var(--faint);margin:0 0 4px 2px;flex:none}
+.lcount:empty{display:none}
+.row.seal span{font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif;font-size:14px;color:var(--sub)}
+.fut{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding:10px 12px;border-radius:16px;background:rgba(207,214,255,.07);border:1px solid rgba(207,214,255,.22);flex:none}
+.fut b{font-size:14px;font-weight:600;color:var(--ink);margin-right:4px}
+.fut .fc{height:36px;font-size:13px;padding:0 12px}
+.fut input{height:36px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);padding:0 10px;font:14px 'Pretendard Variable',Pretendard,system-ui,sans-serif;color-scheme:dark}
+.fut small{flex-basis:100%;font-size:13px;color:var(--sub)}
+.att.on{background:rgba(207,214,255,.16);color:var(--ink);box-shadow:0 0 0 1px rgba(207,214,255,.4) inset}
+.wishc{border-top-color:#ffd98a}
+.wishc .field{margin-top:12px}
+.wishc .wsub{margin:6px 0 0;color:var(--sub);font-size:14px}
+.aplay{position:absolute;right:12px;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;display:grid;place-items:center;background:rgba(10,12,42,.55);border:1px solid rgba(255,255,255,.22);color:#fff;transition:transform .6s var(--spring),opacity .3s;z-index:1}
+.aplay:active{transform:scale(.88)}
+.aplay svg{width:20px;height:20px}
+.aplay[hidden]{display:none}
+.wl{display:grid;gap:6px}
+.wrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.04)}
+.wrow p{flex:1;margin:0;font:15px/1.6 'Gowun Batang',serif;overflow-wrap:anywhere}
+.wrow p small{display:block;font:12px/1.5 'Pretendard Variable',Pretendard,system-ui,sans-serif;color:var(--faint)}
+.wrow .wdone{color:#ffd98a}
+.wrow button{height:40px;padding:0 12px;border-radius:14px;font-size:13px;font-weight:600;flex:none;background:rgba(255,217,138,.12);color:#ffe3a6;transition:transform .5s var(--spring)}
+.wrow button:active{transform:scale(.93)}
+.wrow button.x{width:40px;padding:0;background:rgba(255,255,255,.05);color:var(--faint);font-weight:400}
+.wrow button.x.warn{width:auto;padding:0 12px;background:rgba(255,120,150,.18);color:#ffc3d2}
+.wnone{margin:0;color:var(--sub);font-size:14px}
+.keep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.kbtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid var(--line);text-align:left;transition:transform .6s var(--spring),opacity .3s}
+.kbtn:active{transform:scale(.96)}
+.kbtn:disabled{opacity:.4;cursor:default;transform:none}
+.kbtn svg{width:22px;height:22px;color:#ffe3a6;margin-bottom:4px}
+.kbtn b{font-size:15px}
+.kbtn span{font-size:12px;color:var(--sub);line-height:1.5}
+.addw{margin-top:8px;width:100%;height:44px;border-radius:14px;background:rgba(255,217,138,.08);border:1px dashed rgba(255,217,138,.35);color:#ffe3a6;font-size:14px;font-weight:600;transition:transform .5s var(--spring)}
+.addw:active{transform:scale(.97)}
+.setp{width:min(340px,calc(100% - 36px));max-height:calc(100% - var(--safe-t) - 90px);overflow:auto}
+.setp h4+p{margin:-4px 0 10px;font-size:13px;color:var(--faint)}
+.srow{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px}
+.srow>span{flex:1}
+.srow small{display:block;font-size:12px;color:var(--faint);line-height:1.45}
+.srow input[type=time]{height:40px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);padding:0 10px;font:15px 'Pretendard Variable',Pretendard,system-ui,sans-serif;color-scheme:dark;font-variant-numeric:tabular-nums}
+.sw{position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.14);flex:none;transition:background .35s var(--soft)}
+.sw::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .55s var(--spring)}
+.sw[aria-checked=true]{background:#e9c97f}
+.sw[aria-checked=true]::after{transform:translateX(20px)}
+.sw:disabled{opacity:.45}
+.sdiv{height:1px;background:var(--line);margin:12px 0}
+.sbtns{display:flex;gap:8px;margin-top:6px}
+.sbtns button{flex:1;height:44px;border-radius:14px;background:rgba(255,255,255,.06);color:var(--sub);font-size:14px;transition:transform .5s var(--spring)}
+.sbtns button:active{transform:scale(.95)}
+.snote{margin:8px 0 0;font-size:13px;color:var(--faint)}
+.fbox{position:relative;border-radius:18px;overflow:hidden;background:#05061a;aspect-ratio:16/9;flex:none;box-shadow:0 0 0 1px var(--line) inset}
+.fbox canvas,.fbox video{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fprog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin:14px 0 6px;flex:none}
+.fprog em{display:block;height:100%;width:100%;background:#ffe0a0;transform-origin:left;transform:scaleX(0)}
+.fmsg{margin:0;font-size:14px;color:var(--sub);flex:none;text-align:center}
+.fact{display:flex;gap:8px;margin-top:14px;flex:none}
+.fact .primary{height:52px;font-size:16px}
+.fact[hidden]{display:none}
+body[data-open=film] #sky{transform:scale(.95)}
+body[data-open=film] .top{opacity:.35;transform:translateY(-6px)}
+.memo.gold i{background:#ffe9b8;box-shadow:0 0 10px #ffd98a}
 </style>
 </head>
 <body>
@@ -269,6 +345,9 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
     </button>
     <button class="ib" id="listBtn" aria-label="지금까지 쓴 일기 보기와 찾기">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>
+    </button>
+    <button class="ib" id="setBtn" aria-label="잠들기 전 알림과 자동 백업 설정" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 4.5 1.8 6 1.8 6H4.2S6 14.5 6 10z"/><path d="M10 19.5a2.1 2.1 0 0 0 4 0"/></svg>
     </button>
     <button class="ib" id="soundBtn" aria-label="배경 소리 고르기" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
@@ -301,9 +380,20 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
     <button class="pr" id="pr" aria-label="다른 질문 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
   </div>
   <textarea id="cText" maxlength="3000" placeholder="오늘 있었던 일" aria-label="일기 내용"></textarea>
+  <div class="fut" id="fut" hidden>
+    <b>열리는 날</b>
+    <button class="fc" data-d="30">한 달 뒤</button>
+    <button class="fc" data-d="100">100일 뒤</button>
+    <button class="fc" data-d="365">1년 뒤</button>
+    <input type="date" id="futDate" aria-label="별이 열리는 날짜">
+    <small id="futInfo"></small>
+  </div>
   <div class="foot">
     <button class="att" id="att" aria-label="사진 한 장 붙이기">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
+    </button>
+    <button class="att" id="futBtn" aria-label="미래로 보내기: 정한 날에 열리는 별로 띄워요" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M8 3c0 4 4 5.5 4 9s-4 5-4 9M16 3c0 4-4 5.5-4 9s4 5 4 9"/><path d="M10 18.5h4" stroke-width="2.2"/></svg>
     </button>
     <input type="file" id="file" accept="image/*" class="sr" tabindex="-1">
     <span class="count" id="cCount">0자</span>
@@ -316,6 +406,8 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
     <h2 id="lTitle">지난 일기</h2>
   </div>
   <input class="field" id="search" type="search" placeholder="검색" aria-label="지난 일기에서 찾기" style="flex:none;margin-bottom:8px">
+  <div class="filt" id="filt" role="group" aria-label="골라 보기"></div>
+  <p class="lcount" id="lCount" aria-live="polite"></p>
   <div class="scroll" id="list"></div>
   <div class="lfoot">
     <p class="note" id="saveNote">이 기기에 저장돼요</p>
@@ -357,7 +449,9 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
       <b id="mLabel"></b>
       <button id="mNext" aria-label="다음 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
-    <div class="aurora" id="aurora"><i></i><i></i><span id="auroraEmpty"></span></div>
+    <div class="aurora" id="aurora"><i></i><i></i><span id="auroraEmpty"></span>
+      <button class="aplay" id="mPlay" aria-label="이 달의 별을 오르골처럼 들어 보기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+    </div>
     <div class="cal" id="cal"></div>
     <h3>이 달의 기분</h3>
     <div class="bars" id="bars"></div>
@@ -365,6 +459,14 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
       <h3>이번 주 별자리</h3>
       <p id="wkInfo"></p>
       <input class="field" id="wkName" maxlength="20" placeholder="이름 붙이기" aria-label="이번 주 별자리 이름">
+    </div>
+    <h3>빌어 둔 소원</h3>
+    <div class="wl" id="wishList"></div>
+    <button class="addw" id="addWish">소원 빌기</button>
+    <h3>내 하늘 간직하기</h3>
+    <div class="keep">
+      <button class="kbtn" id="wallBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M6.5 13.5c3-1 5.5-3.5 11-6.5" opacity=".7"/></svg><b>바탕화면 그림</b><span>지금 하늘을 화면 크기 그림으로</span></button>
+      <button class="kbtn" id="filmBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg><b id="filmLabel">올해의 은하수</b><span id="filmInfo">별이 뜬 순서대로 짧은 영상으로</span></button>
     </div>
     <div style="height:8px"></div>
   </div>
@@ -393,6 +495,50 @@ body[data-open=compose] .top,body[data-open=list] .top,body[data-open=review] .t
     <button class="primary" id="cardClose">닫기</button>
   </div>
 </article>
+
+<article class="card wishc" id="wishCard" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+  <div class="chead"><span class="dot" style="background:#ffd98a"></span><b id="wTitle">별똥별에 소원 빌기</b></div>
+  <p class="wsub">별똥별이 사라지기 전에 한 줄로 적어 두세요. 이뤄지면 하늘에 금빛 별로 남아요.</p>
+  <input class="field" id="wText" maxlength="60" placeholder="소원" aria-label="소원">
+  <div class="cact" style="margin-top:14px">
+    <button class="ghost" id="wCancel">닫기</button>
+    <button class="primary" id="wSave" disabled>빌기</button>
+  </div>
+</article>
+
+<section class="sheet" id="filmSheet" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <div class="grab"><div class="handle"></div>
+    <h2 id="fTitle">올해의 은하수</h2>
+  </div>
+  <div class="fbox" id="fBox"></div>
+  <div class="fprog" id="fProg"><em></em></div>
+  <p class="fmsg" id="fMsg"></p>
+  <div class="fact" id="fAct" hidden>
+    <button class="ghost" id="fStill">그림 저장</button>
+    <button class="primary" id="fSave">영상 저장</button>
+  </div>
+</section>
+
+<div class="pop setp" id="setPop" role="dialog" aria-label="알림과 백업">
+  <h4>잠들기 전 알림</h4>
+  <p>그날 일기를 아직 안 썼을 때만 알려요</p>
+  <div class="srow"><span>알림 받기</span><button class="sw" id="rmOn" role="switch" aria-checked="false" aria-label="잠들기 전 알림 받기"></button></div>
+  <div class="srow"><span>알림 시각</span><input type="time" id="rmTime" value="22:30" aria-label="알림 시각"></div>
+  <div id="appOnly">
+    <div class="srow"><span>창을 닫아도 알림 받기<small>작업 표시줄 오른쪽 아이콘으로 남아 있어요</small></span><button class="sw" id="trayOn" role="switch" aria-checked="false" aria-label="창을 닫아도 알림 받기"></button></div>
+    <div class="srow"><span>컴퓨터 켤 때 같이 켜기<small>창은 띄우지 않고 조용히 켜져요</small></span><button class="sw" id="loginOn" role="switch" aria-checked="false" aria-label="컴퓨터 켤 때 같이 켜기"></button></div>
+  </div>
+  <div class="sdiv"></div>
+  <h4>자동 별병 백업</h4>
+  <p id="bkSub">일주일에 한 번 문서 폴더에 별병을 담아 둬요</p>
+  <div id="bkBox">
+    <div class="srow"><span>자동으로 담기<small id="bkLast"></small></span><button class="sw" id="bkOn" role="switch" aria-checked="true" aria-label="자동 별병 백업"></button></div>
+    <div class="sbtns"><button id="bkNow">지금 담기</button><button id="bkOpen">폴더 열기</button></div>
+  </div>
+  <p class="snote" id="bkWeb" hidden>데스크톱 앱에서 쓸 수 있어요. 여기서는 지난 일기 아래의 별 옮기기로 직접 담아 둘 수 있어요.</p>
+</div>
+
+<button class="memo" id="mbStop"><i></i><span>그만 듣기</span></button>
 
 <div class="toast" id="toast" role="status"><i></i><span></span></div>
 
@@ -492,7 +638,8 @@ const BEDS = [
 ];
 
 /* ── 3. 저장 도우미 ──────────────────────────────────────────────── */
-const K = { entries: 'starDiary.entries.v1', draft: 'starDiary.draft.v1', sound: 'starDiary.sound.v1', del: 'starDiary.deleted.v1', bed: 'starDiary.bed.v1', vol: 'starDiary.vol.v1', weeks: 'starDiary.weeks.v1', photo: 'starDiary.photo.' };
+const K = { entries: 'starDiary.entries.v1', draft: 'starDiary.draft.v1', sound: 'starDiary.sound.v1', del: 'starDiary.deleted.v1', bed: 'starDiary.bed.v1', vol: 'starDiary.vol.v1', weeks: 'starDiary.weeks.v1', photo: 'starDiary.photo.',
+  wishes: 'starDiary.wishes.v1', remind: 'starDiary.remind.v1', remindDay: 'starDiary.remindDay.v1', tips: 'starDiary.tips.v1' };
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -510,6 +657,8 @@ function clean(o, id) {
   if (typeof o.prompt === 'string' && o.prompt) e.prompt = o.prompt.slice(0, 200);
   if (o.photo === true) e.photo = true;
   if (Number.isFinite(o.edited)) e.edited = o.edited;
+  // 미래로 보내는 별: openAt = 열리는 날 0시(이 기기 시간). opened = 열어 봤는지.
+  if (Number.isFinite(o.openAt) && o.openAt > 0) { e.openAt = o.openAt; if (o.opened === true) e.opened = true; }
   return e;
 }
 const cleanWeeks = o => { const w = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'string') w[k] = v.slice(0, 20); return w; };
@@ -542,6 +691,18 @@ function weekKey(ts) { const d = new Date(ts); d.setHours(12, 0, 0, 0); d.setDat
 const fmtDay = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
 const fmtDayY = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
 const fmtTime = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
+/* 미래로 보내는 별의 상태
+   locked: 아직 열리는 날이 안 됨(내용·기분을 숨김)   ready: 열리는 날이 됐지만 아직 안 열어 봄
+   capsule: 둘 중 하나(돌아보기·찾기·별자리 선에서 빠짐) */
+const locked = e => !!(e.openAt && !e.opened && Date.now() < e.openAt);
+const ready = e => !!(e.openAt && !e.opened && Date.now() >= e.openAt);
+const capsule = e => !!(e.openAt && !e.opened);
+const fmtYMDk = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+const daysLeft = e => Math.max(1, Math.ceil((e.openAt - Date.now()) / 864e5));
+// 별의 '겉모습'(색, 이름, 종소리 높이). 열리지 않은 별은 기분을 숨기고 은빛, 이룬 소원은 금빛.
+const SEAL = { id: 'seal', name: '미래로 보낸 별', color: '#cfd6ff', root: 392 };
+const WISH = { id: 'gold', name: '이룬 소원', color: '#ffd98a', root: 523.25 };
+const look = e => e.mood === 'gold' ? WISH : capsule(e) ? SEAL : (MOOD[e.mood] || MOOD.calm);
 const when = e => { const d = new Date(e.ts); return (d.getFullYear() === new Date().getFullYear() ? fmtDay : fmtDayY).format(d) + ' · ' + fmtTime.format(d) + (e.edited ? ' · 수정됨' : ''); };
 
 /* ── 5. 씨앗 난수와 은하수 띠 ─────────────────────────────────────
@@ -551,11 +712,14 @@ function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePoin
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function gauss(r) { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
 const band = t => ({ x: -0.04 + 1.08 * t, y: 0.80 - 0.60 * t + 0.06 * Math.sin(t * 6.6 + 0.6) });
-function bandXY(t, off) {
+// bandAt: 가로 w, 세로 h 인 하늘에서 띠 위 t 지점, 띠와 직각으로 off 만큼 떨어진 점.
+// 화면 하늘(W, H)뿐 아니라 바탕화면 그림·영상처럼 크기가 다른 하늘에도 같은 공식을 씁니다.
+function bandAt(t, off, w, h) {
   const a = band(t), p = band(Math.max(0, t - .002)), n = band(Math.min(1, t + .002));
-  const tx = (n.x - p.x) * W, ty = (n.y - p.y) * H, L = Math.hypot(tx, ty) || 1;
-  return { x: a.x * W - ty / L * off, y: a.y * H + tx / L * off };
+  const tx = (n.x - p.x) * w, ty = (n.y - p.y) * h, L = Math.hypot(tx, ty) || 1;
+  return { x: a.x * w - ty / L * off, y: a.y * h + tx / L * off };
 }
+const bandXY = (t, off) => bandAt(t, off, W, H);
 const growth = n => 1 - Math.exp(-n / 30); // 은하수가 자란 정도: 30편이면 약 63%, 100편이면 약 96%
 
 /* ── 6. 진짜 오늘의 달 ─────────────────────────────────────────────
@@ -582,7 +746,11 @@ const cam = { s: 1, ox: 0, oy: 0 }, camT = { s: 1, ox: 0, oy: 0 };
 function clampCam(c) { c.s = clamp(c.s, 1, 4); c.ox = clamp(c.ox, W - W * c.s, 0); c.oy = clamp(c.oy, H - H * c.s, 0); }
 function zoomAt(px, py, s, c = camT) { const wx = (px - c.ox) / c.s, wy = (py - c.oy) / c.s; c.s = clamp(s, 1, 4); c.ox = px - wx * c.s; c.oy = py - wy * c.s; clampCam(c); }
 function resetCam() { camT.s = 1; camT.ox = 0; camT.oy = 0; }
-const toScreen = st => ({ x: (st.x + par.x * 7) * cam.s + cam.ox, y: (st.y + par.y * 7) * cam.s + cam.oy });
+/* 별이 실제로 놓이는 하늘 좌표. 빽빽한 하늘 정리 중인 오래된 별(k > 0)은
+   원래 자리(x, y)에서 은하수 안쪽 자리(cx, cy)로 k 만큼 끌려가 있습니다. */
+const skyX = st => st.k ? st.x + (st.cx - st.x) * st.k : st.x;
+const skyY = st => st.k ? st.y + (st.cy - st.y) * st.k : st.y;
+const toScreen = st => ({ x: (skyX(st) + par.x * 7) * cam.s + cam.ox, y: (skyY(st) + par.y * 7) * cam.s + cam.oy });
 
 function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
 function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -595,15 +763,15 @@ function makeGlows() {
     gr.addColorStop(.25, `rgba(${r},${gg},${b},.28)`); gr.addColorStop(.55, `rgba(${r},${gg},${b},.07)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
     g.fillStyle = gr; g.fillRect(0, 0, s, s); glow[id] = c;
   };
-  MOODS.forEach(m => make(m.id, m.color)); make('gold', '#ffd98a');
+  MOODS.forEach(m => make(m.id, m.color)); make('gold', '#ffd98a'); make('seal', SEAL.color);
   const s = 32, c = off(s, s), g = c.getContext('2d'), gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(220,228,255,.35)'); gr.addColorStop(1, 'rgba(220,228,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, s, s); glow.white = c;
 }
 
-function buildBg() {
-  bgC = off(cv.width, cv.height);
-  const g = bgC.getContext('2d'), w = bgC.width, h = bgC.height;
+function buildBg() { bgC = off(cv.width, cv.height); paintBg(bgC.getContext('2d'), bgC.width, bgC.height); }
+// 밤하늘 바탕(위는 짙은 남색, 아래는 보랏빛 노을, 가장자리는 어둡게)을 w×h 픽셀에 칠합니다.
+function paintBg(g, w, h) {
   const lg = g.createLinearGradient(0, 0, 0, h);
   lg.addColorStop(0, '#03041a'); lg.addColorStop(.45, '#080b2c'); lg.addColorStop(.8, '#121139'); lg.addColorStop(1, '#1d1440');
   g.fillStyle = lg; g.fillRect(0, 0, w, h);
@@ -619,9 +787,14 @@ function buildBg() {
    씨앗이 고정이라 일기가 늘어도 기존 먼지는 그 자리에 있고 새 먼지만 더해집니다.
    바뀔 때는 이전 그림과 2.4초 동안 서서히 섞어 바꿉니다. */
 function buildMilkyWay(n) {
-  const g0 = .1 + .9 * growth(n);
-  const c = off(cv.width, cv.height), g = c.getContext('2d');
-  const r = rng(20261212), sc = DPR, md = MIN * DPR;
+  const c = off(cv.width, cv.height);
+  paintMilky(c.getContext('2d'), W, H, DPR, n);
+  mwOld = mwCur; mwCur = c; mwMix = mwOld ? 0 : 1;
+}
+// 가로 w, 세로 h(하늘 좌표)인 하늘의 은하수를 sc 배율의 캔버스 g 에 그립니다. 일기 n 편만큼 자란 모습.
+function paintMilky(g, w, h, sc, n) {
+  const g0 = .1 + .9 * growth(n), MIN = Math.min(w, h), bandXY = (t, o) => bandAt(t, o, w, h);
+  const r = rng(20261212), md = MIN * sc;
   const toDev = p => ({ x: p.x * sc, y: p.y * sc });
   g.globalCompositeOperation = 'lighter';
   const neb = [[120, 140, 255], [176, 120, 255], [255, 150, 205], [110, 200, 255], [255, 205, 170]];
@@ -649,7 +822,7 @@ function buildMilkyWay(n) {
       g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, rad, 0, 7); g.fill();
     }
   }
-  mwOld = mwCur; mwCur = c; mwMix = mwOld ? 0 : 1;
+  g.globalCompositeOperation = 'source-over';
 }
 
 function buildField() {
@@ -661,9 +834,10 @@ function buildField() {
    밝은 부분 = 오른쪽 반원 + 경계선 타원. 경계선 타원의 가로 반지름은 r×cos(위상).
    기우는 달(위상 > 180°)은 좌우를 뒤집어서 같은 방법으로 그립니다.
    어두운 부분도 아주 희미하게 보이게 해서(지구에 반사된 빛) 달의 둥근 모양이 느껴지게 합니다. */
-function buildMoon() {
-  moon = moonNow();
-  const R = moonPos.r * DPR, S = Math.ceil(R * 2 + 4), c = off(S, S), g = c.getContext('2d'), cx = S / 2, cy = S / 2;
+function buildMoon() { moon = moonNow(); moonC = moonCanvas(moonPos.r * DPR); }
+// 반지름 R 픽셀인 오늘의 달 그림을 만들어 돌려줍니다.
+function moonCanvas(R) {
+  const S = Math.ceil(R * 2 + 4), c = off(S, S), g = c.getContext('2d'), cx = S / 2, cy = S / 2;
   const tex = off(S, S), t = tex.getContext('2d');
   const base = t.createRadialGradient(cx - R * .3, cy - R * .3, R * .1, cx, cy, R);
   base.addColorStop(0, '#fffaf0'); base.addColorStop(.7, '#ece4d2'); base.addColorStop(1, '#cfc6b2');
@@ -686,20 +860,27 @@ function buildMoon() {
   g.closePath(); g.clip();
   if (waning) { g.translate(S, 0); g.scale(-1, 1); }
   g.drawImage(tex, 0, 0); g.restore();
-  moonC = c;
+  return c;
 }
 
 // 일기 별의 자리: 은하수 띠 근처, 위·아래 버튼과 달에 가리지 않는 곳.
-function place(st) {
-  const r = rng(hashStr(st.e.id)), top = 96 + SAFE_T, bot = 124;
-  let p;
+/* spot: 씨앗 글자(일기 id)로 정해지는 별 자리. 크기가 다른 하늘(w×h)에서도 같은 규칙으로 고릅니다.
+   top·bot = 위·아래에 비워 둘 높이, mp = 피해야 할 달 {x, y, r}.
+   cx, cy = 빽빽한 하늘 정리 때 쓰는 '은하수 안쪽 자리'(띠 한가운데 쪽으로 65% 당긴 곳). */
+function spot(seed, w, h, top, bot, mp) {
+  const r = rng(hashStr(seed)), MIN = Math.min(w, h);
+  let p, t = .5, o = 0;
   for (let i = 0; i < 16; i++) {
-    p = bandXY(r(), gauss(r) * .08 * MIN);
-    if (p.x > 26 && p.x < W - 26 && p.y > top && p.y < H - bot && Math.hypot(p.x - moonPos.x, p.y - moonPos.y) > moonPos.r + 34) break;
+    t = r(); o = gauss(r) * .08 * MIN; p = bandAt(t, o, w, h);
+    if (p.x > 26 && p.x < w - 26 && p.y > top && p.y < h - bot && Math.hypot(p.x - mp.x, p.y - mp.y) > mp.r + 34) break;
   }
-  st.x = clamp(p.x, 26, W - 26); st.y = clamp(p.y, top, H - bot);
-  st.ph = r() * 6.28; st.sp = .7 + r() * 1.3; st.rot = r() * Math.PI;
-  st.r = 1.7 + Math.min(1.5, st.e.text.length / 300);
+  const q = bandAt(t, o * .35, w, h);
+  return { x: clamp(p.x, 26, w - 26), y: clamp(p.y, top, h - bot), cx: clamp(q.x, 26, w - 26), cy: clamp(q.y, top, h - bot), ph: r() * 6.28, sp: .7 + r() * 1.3, rot: r() * Math.PI };
+}
+// 일기 별의 자리: 은하수 띠 근처, 위·아래 버튼과 달에 가리지 않는 곳.
+function place(st) {
+  Object.assign(st, spot(st.e.id, W, H, 96 + SAFE_T, 124, moonPos));
+  st.r = st.e.mood === 'gold' ? 2.4 : 1.7 + Math.min(1.5, st.e.text.length / 300);
 }
 
 function resize(force) {
@@ -718,6 +899,7 @@ function resize(force) {
   moonPos = { r: W > 700 ? 26 : 20, x: W - (W > 700 ? 92 : 58), y: SAFE_T + (W > 700 ? 138 : 124) };
   buildBg(); buildField(); buildMoon(); mwCur = null; buildMilkyWay(entries.length); mwMix = 1;
   for (const st of stars.values()) place(st);
+  for (const st of wstars.values()) place(st);
   resetCam(); Object.assign(cam, camT);
 }
 
@@ -746,12 +928,14 @@ function setQuality(level, why) {
   try { console.info('[stardiary] quality level ' + level + ' (' + why + ')'); } catch (e) {}
   resize(true);
 }
-let lastDraw = 0;
+let lastDraw = 0, frameDt = 0;
 function frame(now) {
+  // 영상을 만드는 동안에는 뒤의 하늘을 멈춰 두고(마지막 장면 그대로) 영상 그리기에 힘을 몰아줍니다.
+  if (film && film.rec) { requestAnimationFrame(frame); return; }
   // 가벼운 단계에서는 정해진 간격이 지나기 전에는 그리지 않고 다음 차례를 기다립니다.
   if (Q.gap[Q.level] && now - lastDraw < Q.gap[Q.level] - 3) { requestAnimationFrame(frame); return; }
   lastDraw = now; watchSpeed(now);
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt; frameDt = dt;
   par.x += (par.tx - par.x) * Math.min(1, dt * 2.5); par.y += (par.ty - par.y) * Math.min(1, dt * 2.5);
   if (!pinching) { const k = 1 - Math.exp(-dt * 7); cam.s += (camT.s - cam.s) * k; cam.ox += (camT.ox - cam.ox) * k; cam.oy += (camT.oy - cam.oy) * k; }
   $('#fitBtn').classList.toggle('show', camT.s > 1.04);
@@ -783,6 +967,8 @@ function frame(now) {
   drawMoon();
   drawShooting(dt);
   drawEntries();
+  drawWishStars();
+  drawMusic(dt);
   drawFx(dt);
   drawFlights(dt);
   requestAnimationFrame(frame);
@@ -806,12 +992,28 @@ function vis(st) {
   return v;
 }
 
+/* 빽빽한 하늘 정리: 열린 별이 DENSE_AT 개를 넘으면, 가장 최근 DENSE_KEEP 개를 뺀 오래된 별은
+   작고 흐리게, 가시 없이, 은하수 안쪽으로 모입니다(k → 1). 확대할수록 다시 제자리로 펼쳐지고(배율 1.8 이상이면 완전히),
+   1년 전 오늘의 별, 고른 별, 오르골로 연주 중인 달의 별은 언제나 펼쳐 둡니다. */
+const DENSE_AT = 120, DENSE_KEEP = 100;
 function drawEntries() {
   const D = DPR, list = [...stars.values()].sort((a, b) => a.e.ts - b.e.ts), nowWk = weekKey(Date.now());
   ctx.globalCompositeOperation = 'lighter';
-  // 별자리 선: 같은 주의 별끼리 시간 순서로 잇습니다. 이번 주 별자리는 금빛으로 더 밝게.
+  const nOpen = list.reduce((n, st) => n + (capsule(st.e) ? 0 : 1), 0), dense = nOpen > DENSE_AT;
+  const shrink = dense ? clamp((1.8 - cam.s) / .8, 0, 1) : 0, kk = 1 - Math.exp(-frameDt * 3);
+  let idx = 0;
+  for (const st of list) {
+    let target = 0;
+    if (!capsule(st.e)) {
+      if (dense && idx < nOpen - DENSE_KEEP && !st.anniv && st !== sel && st.e.id !== newestId && !(mb && mb.ids.has(st.e.id))) target = shrink;
+      idx++;
+    }
+    st.k = (st.k || 0) + (target - (st.k || 0)) * kk;
+    if (!target && st.k < .003) st.k = 0;
+  }
+  // 별자리 선: 같은 주의 별끼리 시간 순서로 잇습니다. 이번 주 별자리는 금빛으로 더 밝게. 열리지 않은 별은 빠집니다.
   const groups = new Map();
-  for (const st of list) { const k = weekKey(st.e.ts); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(st); }
+  for (const st of list) { if (capsule(st.e)) continue; const k = weekKey(st.e.ts); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(st); }
   ctx.lineWidth = .9 * D; ctx.lineCap = 'round';
   const labels = [];
   for (const [wk, g] of groups) {
@@ -819,39 +1021,45 @@ function drawEntries() {
     let sx = 0, sy = 0, n = 0;
     for (let i = 0; i < g.length; i++) {
       const b = g[i], vb = vis(b); if (vb < .05) continue;
-      const pb = toScreen(b); sx += pb.x; sy += pb.y; n++;
+      const pb = toScreen(b); if ((b.k || 0) < .5) { sx += pb.x; sy += pb.y; n++; }
       if (!i) continue;
       const a = g[i - 1], va = vis(a); if (va < .05) continue;
+      const fade = 1 - Math.max(a.k || 0, b.k || 0); if (fade < .03) continue;
       const pa = toScreen(a), pr = Math.min(va, vb);
       if (Math.hypot(b.x - a.x, b.y - a.y) > MIN * .55) continue;
-      ctx.globalAlpha = (cur ? .38 : .15) * pr; ctx.strokeStyle = cur ? '#ffe2a8' : '#c8d2ff';
+      ctx.globalAlpha = (cur ? .38 : .15) * pr * fade; ctx.strokeStyle = cur ? '#ffe2a8' : '#c8d2ff';
       ctx.beginPath(); ctx.moveTo(pa.x * D, pa.y * D); ctx.lineTo((pa.x + (pb.x - pa.x) * pr) * D, (pa.y + (pb.y - pa.y) * pr) * D); ctx.stroke();
     }
     if (weeks[wk] && n >= 2) labels.push({ x: sx / n, y: sy / n, t: weeks[wk], cur });
   }
   for (const st of list) {
     const v = vis(st); if (v < .01) continue;
-    const p = toScreen(st), x = p.x * D, y = p.y * D, m = MOOD[st.e.mood];
+    const p = toScreen(st), x = p.x * D, y = p.y * D, lk = look(st.e), cap = capsule(st.e), rd = cap && ready(st.e), k = st.k || 0;
     const tw = reduce ? 1 : .8 + .2 * Math.sin(T * st.sp * 1.6 + st.ph);
-    let sc = v * Math.sqrt(cam.s);
+    let sc = v * Math.sqrt(cam.s) * (1 - .4 * k);
     if (st.popAt != null) { const u = T - st.popAt; if (u < 3) sc *= 1 + 1.25 * Math.exp(-3.6 * u) * Math.sin(9 * u); }
-    const R = st.r * D * sc, G = R * 12;
-    if (st.anniv) { // 1년 전 오늘의 별: 금빛 숨결이 천천히 부풀었다 가라앉습니다
-      const b = .5 + .5 * Math.sin(T * 1.6), AG = G * (1.6 + .6 * b);
-      ctx.globalAlpha = (.35 + .35 * b) * v; ctx.drawImage(glow.gold, x - AG / 2, y - AG / 2, AG, AG);
+    const R = st.r * D * sc, G = R * 12, a = v * (1 - .5 * k);
+    if (st.anniv || rd) { // 1년 전 오늘의 별, 열릴 날이 된 별: 금빛 숨결이 천천히 부풀었다 가라앉습니다
+      const b = .5 + .5 * Math.sin(T * (rd ? 2.2 : 1.6)), AG = G * (rd ? 2 + .8 * b : 1.6 + .6 * b);
+      ctx.globalAlpha = (rd ? .45 + .4 * b : .35 + .35 * b) * v; ctx.drawImage(glow.gold, x - AG / 2, y - AG / 2, AG, AG);
     }
-    ctx.globalAlpha = .9 * tw * v; ctx.drawImage(glow[m.id], x - G / 2, y - G / 2, G, G);
-    ctx.globalAlpha = v; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, R * .55, 0, 7); ctx.fill();
-    if (st.r > 2.3 || st.e.id === newestId || st === sel || st.anniv) {
+    ctx.globalAlpha = .9 * tw * a * (cap && !rd ? .6 : 1); ctx.drawImage(glow[lk.id], x - G / 2, y - G / 2, G, G);
+    ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, R * .55, 0, 7); ctx.fill();
+    if (cap && !rd) { // 봉인된 별: 얇은 은빛 고리 하나가 아주 천천히 숨 쉽니다
+      const b = .5 + .5 * Math.sin(T * .9 + st.ph);
+      ctx.globalAlpha = (.18 + .22 * b) * v; ctx.strokeStyle = SEAL.color; ctx.lineWidth = .8 * D;
+      ctx.beginPath(); ctx.arc(x, y, R * (3.2 + .6 * b), 0, 7); ctx.stroke();
+    }
+    if (k < .5 && (st.r > 2.3 || st.e.id === newestId || st === sel || st.anniv || rd)) {
       const L = R * (st === sel ? 9 : 6.5);
-      ctx.globalAlpha = .3 * tw * v; ctx.strokeStyle = st.anniv ? '#ffd98a' : m.color; ctx.lineWidth = .7 * D;
+      ctx.globalAlpha = .3 * tw * a; ctx.strokeStyle = st.anniv || rd ? '#ffd98a' : lk.color; ctx.lineWidth = .7 * D;
       ctx.beginPath();
-      for (let k = 0; k < 2; k++) { const an = st.rot + k * Math.PI / 2, cx = Math.cos(an) * L, cy = Math.sin(an) * L; ctx.moveTo(x - cx, y - cy); ctx.lineTo(x + cx, y + cy); }
+      for (let q = 0; q < 2; q++) { const an = st.rot + q * Math.PI / 2, cx = Math.cos(an) * L, cy = Math.sin(an) * L; ctx.moveTo(x - cx, y - cy); ctx.lineTo(x + cx, y + cy); }
       ctx.stroke();
     }
     if (st === sel) {
       const pr = (T * .6) % 1;
-      ctx.globalAlpha = .45 * (1 - pr); ctx.strokeStyle = m.color; ctx.lineWidth = 1.2 * D;
+      ctx.globalAlpha = .45 * (1 - pr); ctx.strokeStyle = lk.color; ctx.lineWidth = 1.2 * D;
       ctx.beginPath(); ctx.arc(x, y, R * (3 + pr * 6), 0, 7); ctx.stroke();
     }
   }
@@ -865,6 +1073,30 @@ function drawEntries() {
       ctx.fillText(l.t, l.x * D, (l.y + 30) * D);
     }
     ctx.shadowBlur = 0; ctx.globalCompositeOperation = 'lighter';
+  }
+}
+// 이룬 소원의 별: 금빛, 늘 네 갈래 빛살, 아주 느리게 숨 쉽니다.
+function drawWishStars() {
+  if (!wstars.size) return;
+  const D = DPR;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const st of wstars.values()) {
+    const v = vis(st); if (v < .01) continue;
+    const p = toScreen(st), x = p.x * D, y = p.y * D, b = reduce ? .6 : .5 + .5 * Math.sin(T * 1.1 + st.ph);
+    let sc = v * Math.sqrt(cam.s);
+    if (st.popAt != null) { const u = T - st.popAt; if (u < 3) sc *= 1 + 1.25 * Math.exp(-3.6 * u) * Math.sin(9 * u); }
+    const R = st.r * D * sc, G = R * 14 * (1 + .15 * b);
+    ctx.globalAlpha = (.75 + .25 * b) * v; ctx.drawImage(glow.gold, x - G / 2, y - G / 2, G, G);
+    ctx.globalAlpha = v; ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(x, y, R * .6, 0, 7); ctx.fill();
+    const L = R * (st === sel ? 10 : 7.5);
+    ctx.globalAlpha = (.35 + .2 * b) * v; ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = .8 * D; ctx.beginPath();
+    for (let q = 0; q < 4; q++) { const an = st.rot + q * Math.PI / 4, l = q % 2 ? L * .55 : L, cx = Math.cos(an) * l, cy = Math.sin(an) * l; ctx.moveTo(x - cx, y - cy); ctx.lineTo(x + cx, y + cy); }
+    ctx.stroke();
+    if (st === sel) {
+      const pr = (T * .6) % 1;
+      ctx.globalAlpha = .45 * (1 - pr); ctx.lineWidth = 1.2 * D;
+      ctx.beginPath(); ctx.arc(x, y, R * (3 + pr * 6), 0, 7); ctx.stroke();
+    }
   }
 }
 
@@ -913,7 +1145,7 @@ function drawFlights(dt) {
     const cx = f.x0 + (x1 - f.x0) * .15 + f.side * Math.min(140, W * .22), cy = y1 + (f.y0 - y1) * .38;
     const u = clamp(f.t / f.dur, 0, 1), p = easeInOut(u), q = 1 - p;
     const x = q * q * f.x0 + 2 * q * p * cx + p * p * x1, y = q * q * f.y0 + 2 * q * p * cy + p * p * y1;
-    const m = MOOD[f.st.e.mood];
+    const m = look(f.st.e);
     f.trail.push({ x, y }); if (f.trail.length > 34) f.trail.shift();
     ctx.strokeStyle = m.color; ctx.lineCap = 'round';
     for (let k = 1; k < f.trail.length; k++) {
@@ -935,24 +1167,52 @@ function drawFlights(dt) {
   }
 }
 
+/* 별똥별: 9~22초마다 하나. 세 번에 한 번은 느리고 금빛인 '소원 별똥별'이라, 사라지기 전에 누르면 소원을 빌 수 있습니다.
+   arrivals: 미래로 보낸 별이 열리는 날, 하늘 위에서 그 별까지 내려와 닿는 금빛 별똥별. */
+let shootN = 0;
+const arrivals = [];
 function drawShooting(dt) {
   nextShoot -= dt;
   if (nextShoot <= 0 && !reduce && !document.hidden) {
     nextShoot = 9 + Math.random() * 13;
+    const wish = ++shootN % 3 === 0;
     const dir = Math.random() < .5 ? -1 : 1, a = (dir < 0 ? 200 : -20) + (Math.random() * 18) * (dir < 0 ? 1 : -1);
-    const rad = a * Math.PI / 180, sp = 700 + Math.random() * 400;
-    shooting.push({ x: W * (.2 + Math.random() * .6), y: H * (.06 + Math.random() * .28), vx: Math.cos(rad) * sp, vy: Math.abs(Math.sin(rad) * sp) + 120, t: 0, life: .9 });
+    const rad = a * Math.PI / 180, sp = wish ? 240 + Math.random() * 90 : 700 + Math.random() * 400;
+    shooting.push({ x: W * (.2 + Math.random() * .6), y: H * (.06 + Math.random() * .28), vx: Math.cos(rad) * sp, vy: Math.abs(Math.sin(rad) * sp) + (wish ? 50 : 120), t: 0, life: wish ? 2.8 : .9, wish });
+    if (wish) { tipOnce('wish', '금빛 별똥별을 누르면 소원을 빌 수 있어요', 900); Snd.bell(PENTA[4], .012, { dur: 3, dry: .1, wet: 1, pan: dir * .4 }); }
   }
   const D = DPR;
   ctx.globalCompositeOperation = 'lighter';
   for (let i = shooting.length - 1; i >= 0; i--) {
     const s = shooting[i]; s.t += dt; if (s.t > s.life) { shooting.splice(i, 1); continue; }
     s.x += s.vx * dt; s.y += s.vy * dt;
-    const u = s.t / s.life, L = .16, tx = s.x - s.vx * L, ty = s.y - s.vy * L;
+    const u = s.t / s.life, L = s.wish ? .55 : .16, tx = s.x - s.vx * L, ty = s.y - s.vy * L, fade = Math.sin(Math.PI * u);
     const g = ctx.createLinearGradient(tx * D, ty * D, s.x * D, s.y * D);
-    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,250,235,${.85 * Math.sin(Math.PI * u)})`);
-    ctx.globalAlpha = 1; ctx.strokeStyle = g; ctx.lineWidth = 1.5 * D; ctx.lineCap = 'round';
+    g.addColorStop(0, s.wish ? 'rgba(255,217,138,0)' : 'rgba(255,255,255,0)'); g.addColorStop(1, s.wish ? `rgba(255,230,170,${.95 * fade})` : `rgba(255,250,235,${.85 * fade})`);
+    ctx.globalAlpha = 1; ctx.strokeStyle = g; ctx.lineWidth = (s.wish ? 2.2 : 1.5) * D; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(tx * D, ty * D); ctx.lineTo(s.x * D, s.y * D); ctx.stroke();
+    if (s.wish) {
+      const hg = 26 * D; ctx.globalAlpha = .8 * fade; ctx.drawImage(glow.gold, s.x * D - hg / 2, s.y * D - hg / 2, hg, hg);
+      if (Math.random() < .35) fx.push({ x: s.x, y: s.y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, t: 0, life: .7 + Math.random() * .6, size: .6 + Math.random(), c: 'gold' });
+    }
+  }
+  for (let i = arrivals.length - 1; i >= 0; i--) {
+    const f = arrivals[i]; f.t += dt;
+    const u = clamp(f.t / f.dur, 0, 1), e = u * u, tg = toScreen(f.st);
+    const x = f.x0 + (tg.x - f.x0) * e, y = f.y0 + (tg.y - f.y0) * e;
+    f.trail.push({ x, y }); if (f.trail.length > 26) f.trail.shift();
+    ctx.strokeStyle = '#ffe2a8'; ctx.lineCap = 'round';
+    for (let k = 1; k < f.trail.length; k++) {
+      const p0 = f.trail[k - 1], p1 = f.trail[k], w = k / f.trail.length;
+      ctx.globalAlpha = .7 * w * w; ctx.lineWidth = (.5 + 2.6 * w) * D;
+      ctx.beginPath(); ctx.moveTo(p0.x * D, p0.y * D); ctx.lineTo(p1.x * D, p1.y * D); ctx.stroke();
+    }
+    const hg = 40 * D; ctx.globalAlpha = 1; ctx.drawImage(glow.gold, x * D - hg / 2, y * D - hg / 2, hg, hg);
+    if (u >= 1) {
+      arrivals.splice(i, 1);
+      f.st.popAt = T; burst(tg.x, tg.y, 'gold', reduce ? 0 : 34, 140); ripple(tg.x, tg.y, 'gold', 80, 1.6); ripple(tg.x, tg.y, 'gold', 150, 2.4);
+      Snd.chime(WISH);
+    }
   }
 }
 
@@ -976,7 +1236,7 @@ const Snd = {
     let c; try { c = this.ctx = new AC(); } catch (e) { return; }
     this.master = c.createGain(); this.master.gain.value = 0;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
-    this.master.connect(comp); comp.connect(c.destination);
+    this.master.connect(comp); comp.connect(c.destination); this.comp = comp; // comp: 영상 만들 때 소리를 함께 담으려고 기억
     this.dry = c.createGain(); this.dry.connect(this.master);
     this.verb = c.createConvolver(); this.verb.buffer = this.ir(3.6, 2.6);
     const wet = c.createGain(); wet.gain.value = .9; this.verb.connect(wet); wet.connect(this.master);
@@ -1225,11 +1485,13 @@ setInterval(() => {
 /* ── 10. 화면(UI) 공통: 창 열고 닫기 ──────────────────────────────── */
 let open = null, lastFocus = null, reopening = false;
 const scrim = $('#scrim'), comp = $('#compose'), listS = $('#listSheet'), revS = $('#reviewSheet'), card = $('#card'), pop = $('#pop'), ta = $('#cText');
-const PANELS = [comp, listS, revS, card, pop, $('#jarSheet')];
+const wishCard = $('#wishCard'), filmS = $('#filmSheet'), setPop = $('#setPop');
+const PANELS = [comp, listS, revS, card, pop, $('#jarSheet'), wishCard, filmS, setPop];
 function show(name, panel) {
   lastFocus = document.activeElement;
+  if (mb) stopMusic(true); // 창을 열면 오르골은 조용히 멈춥니다
   open = name; document.body.dataset.open = name;
-  scrim.classList.toggle('light', name === 'sound'); scrim.classList.add('on'); panel.classList.add('open');
+  scrim.classList.toggle('light', name === 'sound' || name === 'set'); scrim.classList.add('on'); panel.classList.add('open');
 }
 function hideAll() {
   if (!open) return;
@@ -1239,7 +1501,9 @@ function hideAll() {
   if (was === 'compose') { ta.blur(); saveDraft(); }
   if (was === 'card') { sel = null; delBtn.classList.remove('warn'); delBtn.textContent = '지우기'; }
   if (was === 'review') saveWeekName();
-  if (was !== 'sound') Snd.whoosh(.45, .05, 1400, 400);
+  if (was === 'film') closeFilm();
+  if (was === 'wish') wishFrom = null;
+  if (was !== 'sound' && was !== 'set') Snd.whoosh(.45, .05, 1400, 400);
   if (!reopening) setTimeout(() => { if (!open && lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); }, 50);
   setTimeout(() => resize(), 400);
 }
@@ -1248,9 +1512,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && open) hideAll(); })
 function switchTo(fn) { reopening = true; hideAll(); reopening = false; setTimeout(fn, reduce ? 0 : 280); }
 
 let toastT;
-function toast(msg, color) {
+function toast(msg, color, ms) {
   const t = $('#toast'); t.querySelector('span').textContent = msg; t.style.setProperty('--c', color || '#ffe3a6');
-  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || Math.max(2600, msg.length * 110));
 }
 
 /* ── 11. 쓰기: 기분, 오늘의 글감, 사진, 고치기 ──────────────────────── */
@@ -1319,8 +1583,38 @@ $('#file').addEventListener('change', async e => {
   catch (err) { toast('이 사진은 못 붙였어요', '#ffb3d2'); }
 });
 
+/* ── 미래로 보내는 별: 열리는 날 고르기 ──
+   모래시계 버튼을 누르면 날짜 줄이 열립니다. 고른 날 0시가 되기 전까지 그 별은 내용과 기분이 가려진 채 은빛으로 떠 있고,
+   그날이 오면 금빛 별똥별이 내려와 닿으며 열 수 있게 됩니다. */
+let futAt = 0; // 0 = 그냥 띄우기, 아니면 열리는 날 0시(이 기기 시간)
+const dayStart = (ts, addDays = 0) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + addDays); return d.getTime(); };
+const dateVal = ts => dayKey(new Date(ts));
+function futUI() {
+  const on = !!futAt, box = $('#fut');
+  box.hidden = !on; $('#futBtn').classList.toggle('on', on); $('#futBtn').setAttribute('aria-pressed', String(on));
+  if (on) {
+    const d = Math.round((futAt - dayStart(Date.now())) / 864e5);
+    $('#futDate').min = dateVal(dayStart(Date.now(), 1)); $('#futDate').value = dateVal(futAt);
+    $('#futInfo').textContent = `${fmtYMDk.format(new Date(futAt))}, ${d}일 뒤에 열려요. 그때까지는 나도 못 읽어요.`;
+    for (const b of box.querySelectorAll('.fc')) b.setAttribute('aria-pressed', String(dayStart(Date.now(), +b.dataset.d) === futAt));
+  }
+  $('#cSave').textContent = editId ? '저장' : on ? '미래로 보내기' : '별 띄우기';
+}
+$('#futBtn').addEventListener('click', () => {
+  if (editId) return;
+  futAt = futAt ? 0 : dayStart(Date.now(), 30); futUI();
+  if (futAt) { Snd.bell(SEAL.root * 2, .04, { dur: 2.4, dry: .3, wet: 1 }); replay($('#fut'), 'swap'); } else Snd.pop();
+});
+$('#fut').addEventListener('click', e => { const b = e.target.closest('.fc'); if (!b) return; futAt = dayStart(Date.now(), +b.dataset.d); futUI(); Snd.pop(); });
+$('#futDate').addEventListener('change', e => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value);
+  const t = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0;
+  futAt = Math.max(dayStart(Date.now(), 1), t || dayStart(Date.now(), 30)); futUI();
+});
+
 function openCompose(edit) {
   editId = edit ? edit.id : null; photoNew = null; photoKeep = false; attUI(null);
+  futAt = 0; $('#futBtn').hidden = !!edit;
   const now = new Date();
   if (edit) {
     ta.value = edit.text; setMood(edit.mood, false);
@@ -1339,7 +1633,7 @@ function openCompose(edit) {
     // 제목은 그냥 날짜. 진짜 일기장처럼.
     $('#cTitle').textContent = fmtDay.format(now); $('#cDate').textContent = fmtTime.format(now); $('#cSave').textContent = '별 띄우기';
   }
-  updCount();
+  updCount(); futUI();
   show('compose', comp); Snd.whoosh(.6, .07, 300, 1600);
   setTimeout(() => { if (open === 'compose') ta.focus({ preventScroll: true }); }, reduce ? 0 : 320);
 }
@@ -1359,6 +1653,8 @@ function save() {
   if (editId) return saveEdit(text);
   const e = { id: newId(), text, mood, ts: Date.now(), synced: false };
   if (promptOn) e.prompt = PROMPTS[promptIdx];
+  if (futAt > Date.now()) e.openAt = futAt;
+  futAt = 0;
   if (photoNew) { e.photo = true; putPhoto(e.id, photoNew); }
   entries.push(e); newestId = e.id; saveLocal(); push(e);
   ta.value = ''; ls.set(K.draft, { text: '', mood });
@@ -1380,9 +1676,10 @@ function saveEdit(text) {
 
 // 별이 자리에 도착한 순간
 function landed(st) {
-  buildMilkyWay(entries.length); stat(true);
+  buildMilkyWay(entries.length); stat(true); reportToApp(); denseTip();
   const n = entries.length;
-  toast(n === 1 ? '첫 번째 별' : n + '번째 별', MOOD[st.e.mood].color);
+  if (capsule(st.e)) toast(`${fmtYMDk.format(new Date(st.e.openAt))}에 열리는 별이에요`, SEAL.color);
+  else toast(n === 1 ? '첫 번째 별' : n + '번째 별', MOOD[st.e.mood].color);
 }
 
 // 상단 숫자: 바뀔 때 숫자가 차르르 올라갑니다.
@@ -1409,15 +1706,57 @@ function markText(node, text, q) {
   const start = Math.max(0, i - 24), pre = (start ? '…' : '') + text.slice(start, i);
   node.append(pre, el('mark', '', text.slice(i, i + q.length)), text.slice(i + q.length));
 }
+/* 찾기 골라 보기: 검색어 + 칩(사진 있는 일기, 기분, 열리지 않은 별) + 달 고르기를 모두 만족하는 일기만 보여 줍니다.
+   칩은 실제로 있는 것만 나옵니다(사진이 하나도 없으면 사진 칩 없음). 열리지 않은 별은 글을 숨기고 검색에서도 빠집니다. */
+const filt = { photo: false, seal: false, moods: new Set(), month: '' };
+const monthKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+function renderFilt() {
+  const f = $('#filt'); f.textContent = '';
+  if (entries.length < 2) return;
+  const opened = entries.filter(e => !capsule(e));
+  const chip = (label, on, color, fn, icon) => {
+    const b = el('button', 'fc'); b.setAttribute('aria-pressed', String(on));
+    if (color) b.style.setProperty('--c', color);
+    if (icon) b.insertAdjacentHTML('beforeend', icon); else if (color) b.append(el('i'));
+    b.append(label);
+    b.addEventListener('click', () => { fn(); Snd.pop(); renderFilt(); renderList(false); });
+    f.append(b);
+  };
+  const months = [...new Set(opened.map(e => monthKey(e.ts)))].sort().reverse();
+  if (months.length > 1) {
+    if (filt.month && !months.includes(filt.month)) filt.month = '';
+    const sel = el('select', 'fsel' + (filt.month ? ' on' : '')); sel.setAttribute('aria-label', '달 고르기');
+    sel.append(new Option('모든 달', ''));
+    for (const m of months) { const [y, mm] = m.split('-'); sel.append(new Option(`${y}년 ${+mm}월`, m, false, m === filt.month)); }
+    sel.addEventListener('change', () => { filt.month = sel.value; Snd.pop(); renderFilt(); renderList(false); });
+    f.append(sel);
+  }
+  if (opened.some(e => e.photo)) chip('사진', filt.photo, '#ffe3a6', () => { filt.photo = !filt.photo; }, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>');
+  const used = new Set(opened.map(e => e.mood));
+  for (const m of MOODS) if (used.has(m.id) || filt.moods.has(m.id)) chip(m.name, filt.moods.has(m.id), m.color, () => { filt.moods.has(m.id) ? filt.moods.delete(m.id) : filt.moods.add(m.id); });
+  if (entries.some(capsule)) chip('열리지 않은 별', filt.seal, SEAL.color, () => { filt.seal = !filt.seal; });
+}
+const filtOn = () => filt.photo || filt.seal || filt.moods.size || filt.month;
 function renderList(stagger) {
   const L = $('#list'), q = $('#search').value.trim().toLowerCase(); L.textContent = '';
-  const sorted = [...entries].sort((a, b) => b.ts - a.ts).filter(e => !q || e.text.toLowerCase().includes(q) || (e.prompt || '').toLowerCase().includes(q));
-  if (!sorted.length) { L.append(el('p', 'none', entries.length ? '검색 결과가 없어요' : '아직 쓴 일기가 없어요')); return; }
+  const sorted = [...entries].sort((a, b) => b.ts - a.ts).filter(e => {
+    const cap = capsule(e);
+    if (filt.seal) return cap && !q;
+    if (cap) return !q && !filt.photo && !filt.moods.size && !filt.month; // 골라 보는 중엔 열리지 않은 별을 빼요
+    if (filt.photo && !e.photo) return false;
+    if (filt.moods.size && !filt.moods.has(e.mood)) return false;
+    if (filt.month && monthKey(e.ts) !== filt.month) return false;
+    return !q || e.text.toLowerCase().includes(q) || (e.prompt || '').toLowerCase().includes(q);
+  });
+  $('#lCount').textContent = (q || filtOn()) && sorted.length ? `${sorted.length}개` : '';
+  if (!sorted.length) { L.append(el('p', 'none', !entries.length ? '아직 쓴 일기가 없어요' : q ? '검색 결과가 없어요' : '골라 본 조건에 맞는 일기가 없어요')); return; }
   sorted.forEach((e, i) => {
-    const b = el('button', 'row' + (stagger && i < 14 ? ' in' : '')); b.style.setProperty('--c', MOOD[e.mood].color); b.style.setProperty('--i', i);
+    const cap = capsule(e), lk = look(e);
+    const b = el('button', 'row' + (cap ? ' seal' : '') + (stagger && i < 14 ? ' in' : '')); b.style.setProperty('--c', lk.color); b.style.setProperty('--i', i);
     const box = el('div'), s = el('span');
-    markText(s, e.text, q);
-    box.append(el('b', '', when(e) + ' · ' + MOOD[e.mood].name + (e.photo ? ' · 사진' : '')), s);
+    if (cap) s.textContent = ready(e) ? '열 수 있어요. 눌러서 열어 보세요' : `${fmtYMDk.format(new Date(e.openAt))}에 열려요 · ${daysLeft(e)}일 남음`;
+    else markText(s, e.text, q);
+    box.append(el('b', '', when(e) + ' · ' + lk.name + (e.photo && !cap ? ' · 사진' : '')), s);
     b.append(el('i', 'dot'), box);
     b.addEventListener('click', () => { const st = stars.get(e.id); switchTo(() => st && focusStar(st)); });
     L.append(b);
@@ -1425,23 +1764,39 @@ function renderList(stagger) {
 }
 $('#search').addEventListener('input', () => renderList(false));
 function openList() {
-  $('#search').value = ''; renderList(true);
+  $('#search').value = ''; filt.photo = false; filt.seal = false; filt.moods.clear(); filt.month = '';
+  renderFilt(); renderList(true);
   $('#saveNote').textContent = dbState === 'synced' ? '계정에 저장돼요. 폰과 PC에서 같이 보여요' : dbState === 'slow' ? '연결 중이에요. 이 기기에는 저장됐어요' : '이 기기에 저장돼요';
   show('list', listS); Snd.whoosh(.6, .06, 300, 1400);
 }
 $('#listBtn').addEventListener('click', () => { Snd.pop(); openList(); });
 // 목록에서 고른 별: 확대돼 있으면 풀고, 그 별을 반짝인 뒤 카드를 엽니다.
-function focusStar(st) { resetCam(); const p = { x: st.x, y: st.y }; setTimeout(() => { ripple(p.x, p.y, st.e.mood, 50, 1); openCard(st); }, reduce ? 0 : 200); }
+function focusStar(st) { resetCam(); setTimeout(() => { const p = toScreen(st); ripple(p.x, p.y, look(st.e).id, 50, 1); openCard(st); }, reduce ? 0 : 200); }
 
 /* ── 13. 일기 카드: 누른 별의 위치에서 카드가 피어나듯 커집니다(transform-origin = 별 위치) ── */
 const delBtn = $('#cardDel'), cardImg = $('#cardImg');
 function openCard(st) {
-  const e = st.e, m = MOOD[e.mood];
+  const e = st.e, m = look(e), wish = st.wish, lockd = !wish && locked(e);
+  if (!wish && ready(e)) return openCapsule(st); // 열릴 날이 된 별은 먼저 '여는 순간'을 보여 준 뒤 카드를 엽니다
   card.style.setProperty('--mc', m.color);
-  $('#cardMood').textContent = m.name; $('#cardDate').textContent = when(e); $('#cardText').textContent = e.text;
-  const pp = $('#cardPrompt'); pp.hidden = !e.prompt; pp.textContent = e.prompt ? 'Q. ' + e.prompt : '';
+  $('#cardMood').textContent = m.name;
+  const pp = $('#cardPrompt');
+  if (wish) { // 이룬 소원
+    $('#cardDate').textContent = `${fmtYMDk.format(new Date(wish.ts))}에 빌고\n${fmtYMDk.format(new Date(wish.doneAt))}에 이뤘어요`;
+    $('#cardText').textContent = wish.text; pp.hidden = true;
+  } else if (lockd) { // 아직 열리지 않은 별: 날짜만 보여 줍니다
+    $('#cardDate').textContent = fmtYMDk.format(new Date(e.ts)) + '에 보냄';
+    $('#cardText').textContent = `이 별은 ${fmtYMDk.format(new Date(e.openAt))}에 열려요.\n${daysLeft(e)}일 남았어요.`;
+    pp.hidden = true;
+  } else {
+    $('#cardDate').textContent = when(e); $('#cardText').textContent = e.text;
+    pp.hidden = !e.prompt; pp.textContent = e.prompt ? 'Q. ' + e.prompt : '';
+    if (e.openAt) { pp.hidden = false; pp.textContent = `${fmtYMDk.format(new Date(e.ts))}의 내가 ${fmtYMDk.format(new Date(e.openAt))}의 나에게` + (e.prompt ? ' · Q. ' + e.prompt : ''); }
+  }
+  $('#cardDate').style.whiteSpace = 'pre-line'; $('#cardText').style.fontStyle = '';
+  $('#cardEdit').hidden = !!(wish || lockd);
   cardImg.classList.remove('on'); cardImg.removeAttribute('src');
-  if (e.photo) getPhoto(e.id).then(src => { if (card._st === st && src) { cardImg.src = src; cardImg.classList.add('on'); } });
+  if (e.photo && !lockd && !wish) getPhoto(e.id).then(src => { if (card._st === st && src) { cardImg.src = src; cardImg.classList.add('on'); } });
   card.style.transition = 'none'; card.classList.remove('open');
   const w = card.offsetWidth, h = card.offsetHeight, p = toScreen(st);
   card.style.transformOrigin = `${p.x - (W - w) / 2}px ${p.y - (H - h) / 2}px`;
@@ -1453,7 +1808,7 @@ function openCard(st) {
   setTimeout(() => { if (open === 'card') $('#cardClose').focus({ preventScroll: true }); }, 200);
 }
 $('#cardClose').addEventListener('click', () => { Snd.pop(); hideAll(); });
-$('#cardEdit').addEventListener('click', () => { const st = card._st; if (!st) return; Snd.pop(); switchTo(() => openCompose(entries.find(e => e.id === st.e.id) || st.e)); });
+$('#cardEdit').addEventListener('click', () => { const st = card._st; if (!st || st.wish || locked(st.e)) return; Snd.pop(); switchTo(() => openCompose(entries.find(e => e.id === st.e.id) || st.e)); });
 let delT;
 delBtn.addEventListener('click', () => {
   if (!delBtn.classList.contains('warn')) {
@@ -1462,7 +1817,7 @@ delBtn.addEventListener('click', () => {
     return;
   }
   const st = card._st; if (!st) return;
-  removeEntry(st.e.id);
+  if (st.wish) removeWish(st.wish.id); else removeEntry(st.e.id);
   hideAll();
 });
 function removeEntry(id) {
@@ -1470,16 +1825,16 @@ function removeEntry(id) {
   entries = entries.filter(o => o.id !== id); deleted.add(id); saveLocal();
   if (e && e.photo) dropPhoto(id);
   if (col) col.doc(id).delete().then(() => { deleted.delete(id); saveLocal(); }).catch(() => {});
-  if (st) { st.dieAt = T; const p = toScreen(st); burst(p.x, p.y, st.e.mood, reduce ? 0 : 14, 60); setTimeout(() => stars.delete(id), 1000); }
+  if (st) { st.dieAt = T; const p = toScreen(st); burst(p.x, p.y, look(st.e).id, reduce ? 0 : 14, 60); setTimeout(() => stars.delete(id), 1000); }
   Snd.whoosh(.8, .06, 2000, 300);
-  buildMilkyWay(entries.length); stat(true);
+  buildMilkyWay(entries.length); stat(true); reportToApp(); memoUI();
 }
 
 /* ── 14. 돌아보기: 기분 흐름(오로라 띠, 달력, 기분 막대)과 이번 주 별자리 ── */
 let viewMonth = new Date(); viewMonth.setDate(1);
 function dayMoodMap(y, m) { // 그 달의 날짜 → 그날 마지막 일기
   const map = new Map();
-  for (const e of [...entries].sort((a, b) => a.ts - b.ts)) { const d = new Date(e.ts); if (d.getFullYear() === y && d.getMonth() === m) map.set(d.getDate(), e); }
+  for (const e of [...entries].sort((a, b) => a.ts - b.ts)) { if (capsule(e)) continue; const d = new Date(e.ts); if (d.getFullYear() === y && d.getMonth() === m) map.set(d.getDate(), e); }
   return map;
 }
 function renderReview(dir) {
@@ -1509,7 +1864,7 @@ function renderReview(dir) {
   }
   // 기분 막대: 그 달 전체 일기 기준
   const counts = Object.fromEntries(MOODS.map(o => [o.id, 0]));
-  for (const e of entries) { const d = new Date(e.ts); if (d.getFullYear() === y && d.getMonth() === m) counts[e.mood]++; }
+  for (const e of entries) { if (capsule(e)) continue; const d = new Date(e.ts); if (d.getFullYear() === y && d.getMonth() === m) counts[e.mood]++; }
   const max = Math.max(1, ...Object.values(counts)), bars = $('#bars'); bars.textContent = '';
   for (const o of MOODS) {
     const row = el('div', 'bar'); row.style.setProperty('--c', o.color);
@@ -1520,9 +1875,18 @@ function renderReview(dir) {
     requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.transform = `scaleX(${counts[o.id] / max})`; }));
   }
   // 이번 주 별자리
-  const wk = weekKey(Date.now()), n = entries.filter(e => weekKey(e.ts) === wk).length;
+  const wk = weekKey(Date.now()), n = entries.filter(e => !capsule(e) && weekKey(e.ts) === wk).length;
   $('#wkInfo').textContent = n >= 2 ? `이번 주 별 ${n}개를 선으로 이었어요. 이름을 붙이면 하늘에도 보여요.` : n === 1 ? '이번 주 별은 아직 하나예요. 하나 더 쓰면 이어져요.' : '한 주에 두 번 이상 쓰면 별끼리 선으로 이어져요.';
   $('#wkName').value = weeks[wk] || '';
+  // 오르골 버튼: 이 달에 열린 일기가 있을 때만
+  const monthN = entries.filter(e => { if (capsule(e)) return false; const d = new Date(e.ts); return d.getFullYear() === y && d.getMonth() === m; }).length;
+  $('#mPlay').hidden = !monthN; $('#mPlay').setAttribute('aria-label', `${m + 1}월의 별 ${monthN}개를 오르골처럼 들어 보기`);
+  // 간직하기: 영상은 보고 있는 해의 별로 만듭니다
+  const yearN = entries.filter(e => !capsule(e) && new Date(e.ts).getFullYear() === y).length;
+  $('#filmLabel').textContent = `${y}년의 은하수`; $('#filmBtn').disabled = !yearN;
+  $('#filmInfo').textContent = yearN ? `별 ${yearN}개가 뜬 순서대로 짧은 영상으로` : '이 해엔 쓴 일기가 없어요';
+  $('#wallBtn').disabled = !entries.length;
+  renderWishes();
   for (const n of [$('#cal'), $('#aurora')]) replay(n, dir === 'prev' ? 'from-l' : dir === 'next' ? 'from-r' : '');
 }
 $('#mPrev').addEventListener('click', () => { viewMonth.setMonth(viewMonth.getMonth() - 1); Snd.pop(); renderReview('prev'); });
@@ -1557,7 +1921,7 @@ $('#soundBtn').addEventListener('click', () => { soundUI(); show('sound', pop); 
 
 /* 창을 손가락으로 끌어내려 닫기: 끄는 동안엔 손가락을 그대로 따라오고(전환 끔),
    놓았을 때 충분히 내렸거나 빠르게 튕겼으면 닫고, 아니면 스프링으로 제자리로 돌아갑니다. */
-for (const sh of [comp, listS, revS]) {
+for (const sh of [comp, listS, revS, filmS]) {
   const grab = sh.querySelector('.grab');
   let y0 = 0, dy = 0, lastY = 0, lastT = 0, v = 0, drag = false;
   grab.addEventListener('pointerdown', e => {
@@ -1638,12 +2002,19 @@ function tap(x, y) {
     moon = moonNow(); ripple(moonPos.x, moonPos.y, 'gold', 60, 1.4); Snd.bell(659.25, .05, { dur: 4, dry: .3, wet: 1 });
     toast(`오늘 달은 ${moon.name}`, '#ffe9c2'); return;
   }
+  // 소원 별똥별: 꼬리(선분)에서 30px 안쪽을 누르면 소원 빌기
+  for (const s of shooting) {
+    if (!s.wish || s.t > s.life - .1) continue;
+    const L = .55, ax = s.x - s.vx * L, ay = s.y - s.vy * L, dx = s.x - ax, dy = s.y - ay;
+    const u = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    if (Math.hypot(x - (ax + dx * u), y - (ay + dy * u)) < 30) { catchWish(s); return; }
+  }
   // 두 번 누르기: 그 자리를 확대하거나, 이미 확대돼 있으면 전체 하늘로
   if (dbl) { if (camT.s > 1.3) resetCam(); else zoomAt(x, y, 2.4); Snd.whoosh(.4, .04, 600, 1800); return; }
   let best = null, bd = 34;
-  for (const st of stars.values()) {
+  for (const st of [...stars.values(), ...wstars.values()]) {
     if (st.flying || st.dieAt != null) continue;
-    const p = toScreen(st), d = Math.hypot(p.x - x, p.y - y);
+    const p = toScreen(st), d = Math.hypot(p.x - x, p.y - y) + (st.k || 0) * 8; // 정리된 별보다 펼쳐진 별을 먼저
     if (d < bd) { bd = d; best = st; }
   }
   if (best) openCard(best);
@@ -1655,20 +2026,32 @@ $('#fitBtn').addEventListener('click', () => { resetCam(); Snd.pop(); });
    오늘과 같은 월·일에 예전 해에 쓴 일기가 있으면, 그 별에 금빛 숨결을 두르고 아래에 알려 줍니다. */
 function findAnniv() {
   const now = new Date();
-  anniv = entries.filter(e => { const d = new Date(e.ts); return d.getFullYear() < now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate(); })
+  anniv = entries.filter(e => { if (capsule(e)) return false; const d = new Date(e.ts); return d.getFullYear() < now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate(); })
     .sort((a, b) => b.ts - a.ts).map(e => e.id);
   for (const st of stars.values()) st.anniv = anniv.includes(st.e.id);
   memoUI();
 }
-function memoUI() {
-  const m = $('#memo');
-  if (!anniv.length) { m.classList.remove('show'); return; }
-  const e = entries.find(o => o.id === anniv[0]); if (!e) return;
-  const years = new Date().getFullYear() - new Date(e.ts).getFullYear();
-  m.querySelector('span').textContent = `${years}년 전 오늘 쓴 일기가 있어요`;
-  setTimeout(() => m.classList.add('show'), 2600);
+/* 아래 가운데 알림 한 줄. 무엇을 띄울지 순서: 열 수 있게 된 미래의 별 > 1년 전 오늘 > 잠들기 전 알림.
+   memoKind 에 지금 무엇을 띄웠는지 적어 두고, 누르면 그에 맞게 엽니다. */
+let memoKind = null, memoT = null, remindShown = false;
+function memoUI(delay = 2600) {
+  const m = $('#memo'), sp = m.querySelector('span'), rd = entries.find(e => ready(e) && stars.has(e.id));
+  clearTimeout(memoT); m.classList.remove('gold');
+  if (mb) { m.classList.remove('show'); return; }
+  if (rd) { memoKind = { k: 'cap', id: rd.id }; sp.textContent = `${fmtYMDk.format(new Date(rd.ts))}의 내가 보낸 별이 도착했어요`; m.classList.add('gold'); }
+  else if (anniv.length) {
+    const e = entries.find(o => o.id === anniv[0]); if (!e) return;
+    memoKind = { k: 'anniv', id: e.id }; sp.textContent = `${new Date().getFullYear() - new Date(e.ts).getFullYear()}년 전 오늘 쓴 일기가 있어요`;
+  } else if (remindShown) { memoKind = { k: 'remind' }; sp.textContent = '오늘 별 하나 띄울까요?'; }
+  else { memoKind = null; m.classList.remove('show'); return; }
+  memoT = setTimeout(() => m.classList.add('show'), delay);
 }
-$('#memo').addEventListener('click', () => { const st = stars.get(anniv[0]); if (st) { Snd.pop(); focusStar(st); } });
+$('#memo').addEventListener('click', () => {
+  const k = memoKind; if (!k) return;
+  Snd.pop();
+  if (k.k === 'remind') { remindShown = false; $('#memo').classList.remove('show'); memoUI(0); openCompose(null); return; }
+  const st = stars.get(k.id); if (st) focusStar(st);
+});
 
 /* ── 18. 별 만들기와 저장소 동기화 ────────────────────────────────── */
 function addStar(e, appearAt) {
@@ -1690,7 +2073,8 @@ function applyEntries(next, intro) {
   }
   entries = next; saveLocal();
   if (before !== entries.length || intro) buildMilkyWay(entries.length);
-  stat(!intro); findAnniv();
+  stat(!intro); findAnniv(); reportToApp();
+  if (!intro) checkCapsules(false);
   if (open === 'list') renderList();
 }
 
@@ -1700,6 +2084,7 @@ function push(e) {
   if (e.prompt) body.prompt = e.prompt;
   if (e.photo) body.photo = true;
   if (e.edited) body.edited = e.edited;
+  if (e.openAt) { body.openAt = e.openAt; if (e.opened) body.opened = true; }
   col.doc(e.id).set(body)
     .then(() => { const x = entries.find(o => o.id === e.id); if (x) { x.synced = true; saveLocal(); } })
     .catch(err => { if (err && err.code === 'quota_exceeded') toast('저장 공간이 가득 찼어요', '#ffb3d2'); });
@@ -1768,7 +2153,7 @@ async function movePhotosOut() {
   return moved;
 }
 // 별자리 이름: 저장소에서 한 번 읽은 뒤에만 씁니다(읽기 전에 덮어쓰지 않도록).
-function pushMeta() { if (metaRef && metaLoaded && metaDirty) { metaDirty = false; metaRef.set({ weeks }).catch(() => { metaDirty = true; }); } }
+function pushMeta() { if (metaRef && metaLoaded && metaDirty) { metaDirty = false; metaRef.set({ weeks, wishes }).catch(() => { metaDirty = true; }); } }
 
 /* 개인 저장소 연결. data/users/<내 id> 는 나만 읽고 쓸 수 있는 칸입니다.
    - 캐시에서 온(fromCache) 빈 결과는 '정말 비어 있다'는 뜻이 아니라서 무시합니다.
@@ -1812,6 +2197,11 @@ async function connect() {
       const remote = s.exists ? cleanWeeks((s.data() || {}).weeks) : {};
       weeks = metaDirty ? { ...remote, ...weeks } : remote;
       ls.set(K.weeks, weeks);
+      // 소원은 양쪽을 합칩니다(같은 소원이면 더 나중에 바뀐 쪽). 지운 소원은 gone 표시로 남아 다시 살아나지 않습니다.
+      const rw = cleanWishes(s.exists ? (s.data() || {}).wishes : []);
+      const before = JSON.stringify(wishes); wishes = mergeWishes(wishes, rw);
+      if (JSON.stringify(wishes) !== before) { ls.set(K.wishes, wishes); syncWishStars(); if (open === 'review') renderWishes(); }
+      if (JSON.stringify(mergeWishes(rw, [])) !== JSON.stringify(wishes)) metaDirty = true;
       if (!s.metadata.fromCache) { metaLoaded = true; if (!s.exists && Object.keys(weeks).length) metaDirty = true; pushMeta(); }
     }, () => { metaRef = null; });
   } catch (e) { dbState = 'local'; }
@@ -1878,23 +2268,27 @@ async function packJar() {
   for (const e of entries) if (e.photo) { const d = await getPhoto(e.id); if (goodPhoto(d)) photos[e.id] = d; }
   // synced(저장소에 올라갔는지)는 이 기기 사정이라 빼고 담습니다.
   const list = entries.map(e => { const { synced, ...rest } = e; return rest; });
-  return JSON.stringify({ kind: JAR_KIND, v: 1, at: Date.now(), count: list.length, entries: list, weeks, photos });
+  return JSON.stringify({ kind: JAR_KIND, v: 1, at: Date.now(), count: list.length, entries: list, weeks, wishes, photos });
 }
-async function saveFile(text, name) {
+/* 파일로 내려받기. data 는 글(별병) 또는 Blob(그림·영상).
+   글이 아닌 파일은 클립보드로 대신 줄 수 없어서, 저장이 안 되면 'fail' 을 돌려줍니다. */
+async function saveFile(data, name) {
+  const isText = typeof data === 'string';
   if (window.claude && window.claude.use) {           // 웹(claude.ai) 안
     let dl = null;
     try { dl = await window.claude.use('downloads'); } catch (e) {}
     if (dl) {
-      try { await dl.save({ filename: name, data: text }); return 'saved'; }
+      try { await dl.save({ filename: name, data }); return 'saved'; }
       catch (e) {
         const c = String(e && (e.code || e.name) || '').toLowerCase();
         if (/declin|cancel|denied|abort|reject/.test(c)) return 'cancel';
-        try { await dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) }); return 'saved'; } catch (e2) {}
+        if (isText) { try { await dl.save({ filename: name, data: new Blob([data], { type: 'application/json' }) }); return 'saved'; } catch (e2) {} }
       }
     }
-    try { await navigator.clipboard.writeText(text); return 'copied'; } catch (e) { return 'fail'; }
+    if (!isText) return 'fail';
+    try { await navigator.clipboard.writeText(data); return 'copied'; } catch (e) { return 'fail'; }
   }
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })); // 데스크톱 앱·일반 브라우저
+  const url = URL.createObjectURL(isText ? new Blob([data], { type: 'application/json' }) : data); // 데스크톱 앱·일반 브라우저
   const a = el('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   return 'saved';
@@ -1929,7 +2323,9 @@ function readJar(text) {
   }
   const photos = {};
   if (o.photos && typeof o.photos === 'object') for (const e of [...add, ...upd]) if (e.photo) { if (goodPhoto(o.photos[e.id])) photos[e.id] = o.photos[e.id]; else delete e.photo; }
-  return { add: add.sort((a, b) => a.ts - b.ts), upd, photos, weeks: cleanWeeks(o.weeks), total: seen.size };
+  // 소원: 이 하늘에 없거나 더 나중에 바뀐 것만
+  const mine = new Map(wishes.map(w => [w.id, w])), wnew = cleanWishes(o.wishes).filter(w => !mine.has(w.id) || w.u > mine.get(w.id).u);
+  return { add: add.sort((a, b) => a.ts - b.ts), upd, photos, weeks: cleanWeeks(o.weeks), wishes: wnew, total: seen.size };
 }
 const fmtYMD = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 function previewJar(j) {
@@ -1944,8 +2340,10 @@ function previewJar(j) {
     meta = [fresh ? `새 별 ${fresh}개` : '', j.upd.length ? `더 새로 고친 별 ${j.upd.length}개` : '', same > 0 ? `이미 있는 별 ${same}개` : ''].filter(Boolean).join(' · ');
     meta += '\n' + (a === b ? a : `${a} ~ ${b}`);
   } else meta = '이 하늘에 이미 다 있는 별이에요';
+  const wn = j.wishes.filter(w => !w.gone).length;
+  if (wn) meta += `\n소원 ${wn}개도 함께 들어 있어요`;
   $('#jMeta').textContent = meta; $('#jMeta').style.whiteSpace = 'pre-line';
-  const go = $('#jGo'); go.disabled = !(fresh || j.upd.length); go.textContent = fresh ? '하늘에 풀어놓기' : j.upd.length ? '새로 고친 내용 받기' : '풀어놓을 별이 없어요';
+  const go = $('#jGo'), any = fresh || j.upd.length || wn; go.disabled = !any; go.textContent = fresh ? '하늘에 풀어놓기' : j.upd.length ? '새로 고친 내용 받기' : wn ? '소원 받기' : '풀어놓을 별이 없어요';
   jarView('preview');
   Snd.bell(MOOD.calm.root * 2, .05, { dur: 3, dry: .4, wet: .9 });
 }
@@ -1970,8 +2368,9 @@ $('#jBack').addEventListener('click', () => { Snd.pop(); jarPending = null; $('#
 
 // ── 풀어놓기: 화면 아래 가운데의 '열린 병'에서 별이 하나씩 날아올라 제자리에 앉습니다 ──
 $('#jGo').addEventListener('click', () => {
-  const j = jarPending; if (!j || (!j.add.length && !j.upd.length)) return;
+  const j = jarPending; if (!j || (!j.add.length && !j.upd.length && !j.wishes.length)) return;
   jarPending = null;
+  if (j.wishes.length) { wishes = mergeWishes(wishes, j.wishes); ls.set(K.wishes, wishes); metaDirty = true; pushMeta(); syncWishStars(); }
   for (const [id, d] of Object.entries(j.photos)) putPhoto(id, d);
   // 별자리 이름: 이 하늘에 이름이 없는 주만 채웁니다.
   let wk = 0;
@@ -1993,8 +2392,8 @@ $('#jGo').addEventListener('click', () => {
   const gap = flyN > 1 ? Math.min(.22, 3.2 / flyN) : 0;
   let landedN = 0, lastChime = 0;
   const finish = () => {
-    buildMilkyWay(entries.length); stat(true); findAnniv();
-    const msg = add.length ? `별 ${add.length}개가 하늘로 돌아왔어요` : `일기 ${j.upd.length}개를 새로 고쳤어요`;
+    buildMilkyWay(entries.length); stat(true); findAnniv(); checkCapsules(false); reportToApp(); denseTip();
+    const msg = add.length ? `별 ${add.length}개가 하늘로 돌아왔어요` : j.upd.length ? `일기 ${j.upd.length}개를 새로 고쳤어요` : '소원을 받아 왔어요';
     toast(msg, '#ffe3a6'); Snd.bell(MOOD.joy.root * 2, .07, { dur: 4, dry: .4, wet: 1 });
   };
   setTimeout(() => {
@@ -2019,6 +2418,559 @@ window.__openJar = text => {
   if (open && open !== 'jar') switchTo(go); else go();
 };
 
+/* ── 21. 1.2판에서 더한 것 ─────────────────────────────────────────
+   별똥별 소원, 미래로 보낸 별 열기, 은하수 오르골, 바탕화면 그림, 올해의 은하수 영상,
+   잠들기 전 알림과 자동 별병 백업(데스크톱 앱)을 여기 모아 둡니다. */
+// 데스크톱 앱이 preload.js 로 열어 준 작은 창구. 웹(claude.ai)에서는 없습니다(null).
+const APP = window.starApp && typeof window.starApp.getSettings === 'function' ? window.starApp : null;
+let appSet = null; // 앱 설정 { remind:{on,time}, tray, login, backup:{on,last} }
+let remind = (() => { const r = ls.get(K.remind, {}) || {}; return { on: r.on === true, time: /^\d{2}:\d{2}$/.test(r.time) ? r.time : '22:30' }; })();
+let film = null, mb = null, wishFrom = null;
+const wstars = new Map(); // 소원 id → 하늘의 금빛 별
+const sortW = a => a.sort((x, y) => x.ts - y.ts || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+/* 소원 목록 다듬기. 소원 하나 = { id, text, ts(빈 날), u(마지막으로 바뀐 때), done, doneAt, gone }
+   gone 은 '지운 소원'의 흔적입니다. 다른 기기와 합칠 때 지운 소원이 되살아나지 않게 남겨 둡니다. */
+function cleanWishes(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [], seen = new Set();
+  for (const o of arr) {
+    if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !/^w[0-9a-z]{4,40}$/i.test(o.id) || seen.has(o.id)) continue;
+    seen.add(o.id);
+    const w = { id: o.id, text: typeof o.text === 'string' ? o.text.trim().slice(0, 60) : '', ts: Number.isFinite(o.ts) ? o.ts : Date.now(), u: Number.isFinite(o.u) ? o.u : 0 };
+    if (o.gone === true) { w.gone = true; w.text = ''; }
+    else if (o.done === true) { w.done = true; w.doneAt = Number.isFinite(o.doneAt) ? o.doneAt : w.ts; }
+    if (!w.gone && !w.text) continue;
+    out.push(w);
+  }
+  return sortW(out).slice(-300);
+}
+// 두 목록 합치기: 같은 소원이면 더 나중에 바뀐 쪽(u 가 큰 쪽)을 씁니다.
+function mergeWishes(a, b) {
+  const m = new Map();
+  for (const w of [...a, ...b]) { const o = m.get(w.id); if (!o || (w.u || 0) > (o.u || 0)) m.set(w.id, w); }
+  return sortW([...m.values()]).slice(-300);
+}
+let wishes = cleanWishes(ls.get(K.wishes, []));
+function saveWishes() { ls.set(K.wishes, wishes); metaDirty = true; pushMeta(); }
+const wishEntry = w => ({ id: w.id, mood: 'gold', ts: w.doneAt || w.ts, text: w.text });
+// 이룬 소원과 하늘의 금빛 별을 맞춥니다(새로 생긴 건 스르륵 나타나고, 지운 건 스르륵 사라짐).
+function syncWishStars() {
+  const keep = new Set();
+  for (const w of wishes) {
+    if (!w.done || w.gone) continue;
+    keep.add(w.id);
+    let st = wstars.get(w.id);
+    if (!st) { st = { e: wishEntry(w) }; place(st); st.appearAt = T; wstars.set(w.id, st); }
+    st.wish = w; st.e.text = w.text;
+  }
+  for (const [id, st] of wstars) if (!keep.has(id) && !st.flying && st.dieAt == null) { st.dieAt = T; setTimeout(() => { if (wstars.get(id) === st) wstars.delete(id); }, 1000); }
+}
+// 한 번만 보여 주는 안내(본 안내는 이 기기에 기억). 다른 창이 열려 있으면 다음 기회로 미룹니다.
+function tipOnce(key, msg, delay = 0) {
+  if ((ls.get(K.tips, {}) || {})[key]) return;
+  setTimeout(() => {
+    if (open) return;
+    const t = ls.get(K.tips, {}) || {}; if (t[key]) return;
+    t[key] = 1; ls.set(K.tips, t); toast(msg, '#ffe3a6');
+  }, delay);
+}
+function denseTip() { if (entries.filter(e => !capsule(e)).length > DENSE_AT) tipOnce('dense', '오래된 별은 은하수 안쪽에 모아 뒀어요. 확대하면 다시 펼쳐져요', 3500); }
+
+/* ── 21-1. 별똥별 소원 ── */
+function openWish() {
+  $('#wText').value = ''; $('#wSave').disabled = true;
+  const go = () => {
+    // 카드가 별똥별을 누른 자리에서 피어나도록(누른 곳이 없으면 가운데에서)
+    wishCard.style.transition = 'none'; wishCard.classList.remove('open');
+    if (wishFrom) { const w = wishCard.offsetWidth, h = wishCard.offsetHeight; wishCard.style.transformOrigin = `${wishFrom.x - (W - w) / 2}px ${wishFrom.y - (H - h) / 2}px`; }
+    else wishCard.style.transformOrigin = '';
+    wishCard.offsetWidth; wishCard.style.transition = '';
+    const from = wishFrom; show('wish', wishCard); wishFrom = from;
+    setTimeout(() => { if (open === 'wish') $('#wText').focus({ preventScroll: true }); }, 260);
+  };
+  if (open) { const from = wishFrom; switchTo(() => { wishFrom = from; go(); }); } else go();
+}
+function catchWish(s) {
+  const i = shooting.indexOf(s); if (i >= 0) shooting.splice(i, 1);
+  burst(s.x, s.y, 'gold', reduce ? 0 : 28, 130); ripple(s.x, s.y, 'gold', 70, 1.4);
+  Snd.chime(WISH);
+  wishFrom = { x: s.x, y: s.y }; openWish();
+}
+$('#addWish').addEventListener('click', () => { Snd.pop(); wishFrom = null; openWish(); });
+$('#wText').addEventListener('input', () => { $('#wSave').disabled = !$('#wText').value.trim(); });
+$('#wText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#wSave').click(); } });
+$('#wCancel').addEventListener('click', () => { Snd.pop(); hideAll(); });
+$('#wSave').addEventListener('click', () => {
+  const t = $('#wText').value.trim().slice(0, 60); if (!t) return;
+  const now = Date.now(), w = { id: 'w' + now.toString(36) + Math.random().toString(36).slice(2, 8).padEnd(4, '0'), text: t, ts: now, u: now };
+  wishes = mergeWishes(wishes, [w]); saveWishes();
+  const from = wishFrom; hideAll();
+  if (from) { burst(from.x, from.y, 'gold', reduce ? 0 : 20, 90); ripple(from.x, from.y, 'gold', 110, 2); }
+  Snd.chime(WISH);
+  toast('소원을 빌었어요. 이뤄지면 지난 일기에서 이뤘어요를 눌러 주세요', '#ffd98a');
+});
+function renderWishes() {
+  const box = $('#wishList'); box.textContent = '';
+  const live = wishes.filter(w => !w.gone);
+  if (!live.length) { box.append(el('p', 'wnone', '아직 빌어 둔 소원이 없어요. 금빛 별똥별을 누르거나 아래 버튼으로 빌 수 있어요')); return; }
+  const undone = live.filter(w => !w.done).reverse(), done = live.filter(w => w.done).sort((a, b) => b.doneAt - a.doneAt);
+  for (const w of [...undone, ...done]) {
+    const row = el('div', 'wrow'), p = el('p');
+    p.append(document.createTextNode(w.text), el('small', w.done ? 'wdone' : '', w.done ? `${fmtYMDk.format(new Date(w.doneAt))}에 이뤘어요` : `${fmtYMDk.format(new Date(w.ts))}에 빌었어요`));
+    row.append(p);
+    if (!w.done) { const ok = el('button', '', '이뤘어요'); ok.addEventListener('click', () => fulfillWish(w.id)); row.append(ok); }
+    // 지우기는 두 번 눌러야(실수로 지우지 않게)
+    const x = el('button', 'x', '×'); x.setAttribute('aria-label', `'${w.text}' 소원 지우기`); let xt;
+    x.addEventListener('click', () => {
+      if (!x.classList.contains('warn')) { x.classList.add('warn'); x.textContent = '지우기'; clearTimeout(xt); xt = setTimeout(() => { x.classList.remove('warn'); x.textContent = '×'; }, 3500); return; }
+      removeWish(w.id); renderWishes();
+    });
+    row.append(x); box.append(row);
+  }
+}
+// 소원을 이뤘어요: 돌아보기를 닫고, 화면 아래에서 금빛 별이 날아올라 하늘에 자리 잡습니다.
+function fulfillWish(id) {
+  const w = wishes.find(o => o.id === id); if (!w || w.done || w.gone) return;
+  const now = Date.now();
+  wishes = mergeWishes(wishes, [{ ...w, done: true, doneAt: now, u: now }]); saveWishes();
+  const nw = wishes.find(o => o.id === id);
+  const st = { e: wishEntry(nw), wish: nw }; place(st); st.flying = true; wstars.set(id, st);
+  hideAll(); Snd.pop();
+  setTimeout(() => launch(st, { x: W / 2, y: H - 40, dur: 2.3, onLand: () => { Snd.chime(WISH); toast('소원이 이뤄졌어요. 하늘에 금빛 별로 남겨 둘게요', '#ffd98a'); } }), reduce ? 0 : 420);
+}
+function removeWish(id) {
+  const w = wishes.find(o => o.id === id); if (!w) return;
+  wishes = mergeWishes(wishes, [{ id, text: '', ts: w.ts, gone: true, u: Date.now() }]); saveWishes();
+  const st = wstars.get(id);
+  if (st) { const p = toScreen(st); burst(p.x, p.y, 'gold', reduce ? 0 : 14, 60); st.dieAt = T; setTimeout(() => { if (wstars.get(id) === st) wstars.delete(id); }, 1000); }
+  Snd.whoosh(.8, .06, 2000, 300);
+}
+
+/* ── 21-2. 미래로 보낸 별이 열리는 날 ──
+   열리는 날이 된 별은 하늘 위에서 금빛 별똥별이 내려와 그 별에 닿고(arrivals), 아래에 알림이 뜹니다.
+   누르면 openCapsule 로 봉인이 풀리며 원래 기분 색으로 피어납니다. 같은 별은 한 번만 알립니다(이번 실행 동안). */
+const capTold = new Set();
+function checkCapsules(intro) {
+  const list = entries.filter(e => ready(e) && !capTold.has(e.id) && stars.has(e.id));
+  if (!list.length) return;
+  list.forEach(e => capTold.add(e.id));
+  const go = () => {
+    list.slice(0, 5).forEach((e, i) => setTimeout(() => {
+      const st = stars.get(e.id); if (!st || st.dieAt != null) return;
+      const p = toScreen(st);
+      arrivals.push({ st, x0: p.x + (p.x > W / 2 ? -1 : 1) * (80 + Math.random() * 120), y0: -20, t: 0, dur: reduce ? .4 : 1.7, trail: [] });
+      Snd.whoosh(1.5, .05, 2400, 500);
+    }, i * 900));
+    toast(list.length > 1 ? `미래로 보낸 별 ${list.length}개가 도착했어요` : `${fmtYMDk.format(new Date(list[0].ts))}의 내가 보낸 별이 도착했어요`, '#ffd98a');
+    memoUI(1800);
+  };
+  setTimeout(go, intro ? 3200 : 0);
+}
+function openCapsule(st) {
+  const e = entries.find(o => o.id === st.e.id) || st.e;
+  e.opened = true; st.e = e; saveLocal(); push(e);
+  const p = toScreen(st), m = MOOD[e.mood] || MOOD.calm;
+  st.popAt = T;
+  burst(p.x, p.y, e.mood, reduce ? 0 : 34, 160); burst(p.x, p.y, 'gold', reduce ? 0 : 14, 90);
+  ripple(p.x, p.y, e.mood, 90, 1.6); ripple(p.x, p.y, 'gold', 160, 2.4);
+  Snd.chime(m);
+  const days = Math.max(1, Math.round((Date.now() - e.ts) / 864e5));
+  toast(`${days}일 전의 내가 보낸 일기예요`, m.color);
+  stat(true); findAnniv(); memoUI();
+  setTimeout(() => { if (!open) openCard(st); }, reduce ? 0 : 900);
+}
+
+/* ── 21-3. 은하수 오르골 ──
+   돌아보기에서 보던 달의 별을 날짜 순서대로 하나씩 울립니다. 별마다 그 날 기분의 음에
+   '그 날짜'로 고른 5음계 한 칸을 곱해서, 달마다 다른 짧은 멜로디가 됩니다.
+   울린 별끼리는 금빛 실로 이어지고, 실 끝은 다음 별로 미끄러져 갑니다. */
+const STEP = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];
+$('#mPlay').addEventListener('click', () => {
+  const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
+  let list = entries.filter(e => { if (capsule(e) || !stars.has(e.id)) return false; const d = new Date(e.ts); return d.getFullYear() === y && d.getMonth() === m; }).sort((a, b) => a.ts - b.ts);
+  if (!list.length) return;
+  if (list.length > 60) { const n = list.length; list = Array.from({ length: 60 }, (_, i) => list[Math.round(i * (n - 1) / 59)]); }
+  hideAll(); resetCam();
+  if (!Snd.on) toast('소리가 꺼져 있어요. 오른쪽 위 소리 버튼에서 켜면 들려요', '#ffe3a6');
+  setTimeout(() => startMusic(list, m), reduce ? 0 : 550);
+});
+function startMusic(list, month) {
+  const n = list.length;
+  mb = { list, ids: new Set(list.map(e => e.id)), i: 0, t: -.4, gap: n <= 12 ? .62 : Math.max(.2, 9 / n), path: [], month, end: 0 };
+  memoUI(); $('#mbStop').classList.add('show');
+}
+function stopMusic(quiet) {
+  if (!mb) return;
+  mb = null; $('#mbStop').classList.remove('show');
+  if (!quiet) Snd.pop();
+  memoUI(900);
+}
+$('#mbStop').addEventListener('click', () => stopMusic());
+function drawMusic(dt) {
+  if (!mb) return;
+  const D = DPR; mb.t += dt;
+  while (mb.i < mb.list.length && mb.t >= mb.i * mb.gap) {
+    const e = mb.list[mb.i], st = stars.get(e.id);
+    if (st && st.dieAt == null) {
+      const p = toScreen(st), m = MOOD[e.mood] || MOOD.calm;
+      st.popAt = T; ripple(p.x, p.y, e.mood, 46, 1.2); if (!reduce) burst(p.x, p.y, e.mood, 6, 40);
+      Snd.bell(m.root * 2 * STEP[new Date(e.ts).getDate() % 5], .07, { dur: 3.2, dry: .45, wet: .9, pan: clamp(p.x / W * 2 - 1, -.8, .8) });
+      mb.path.push(st);
+    }
+    mb.i++;
+  }
+  let fade = 1;
+  if (mb.i >= mb.list.length && mb.t >= (mb.list.length - 1) * mb.gap + .8) {
+    if (!mb.end) {
+      mb.end = T;
+      const cnt = {}; for (const e of mb.list) cnt[e.mood] = (cnt[e.mood] || 0) + 1;
+      const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      Snd.chime(MOOD[top] || MOOD.calm);
+      toast(`${mb.month + 1}월의 별 ${mb.list.length}개를 들었어요`, (MOOD[top] || MOOD.calm).color);
+    }
+    fade = 1 - clamp((T - mb.end) / 2.6, 0, 1);
+    if (fade <= 0) { stopMusic(true); return; }
+  }
+  const pts = mb.path.filter(st => st.dieAt == null).map(toScreen);
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffe2a8'; ctx.lineWidth = 1.1 * D;
+  for (let k = 1; k < pts.length; k++) {
+    ctx.globalAlpha = (.1 + .32 * k / pts.length) * fade;
+    ctx.beginPath(); ctx.moveTo(pts[k - 1].x * D, pts[k - 1].y * D); ctx.lineTo(pts[k].x * D, pts[k].y * D); ctx.stroke();
+  }
+  // 실 끝: 마지막으로 울린 별에서 다음 별 쪽으로 미끄러지는 작은 빛
+  const last = pts[pts.length - 1], nx = mb.i < mb.list.length ? stars.get(mb.list[mb.i].id) : null;
+  if (last && nx) {
+    const b = toScreen(nx), u = easeInOut(clamp((mb.t - (mb.i - 1) * mb.gap) / mb.gap, 0, 1)), x = last.x + (b.x - last.x) * u, y = last.y + (b.y - last.y) * u;
+    ctx.globalAlpha = .35; ctx.beginPath(); ctx.moveTo(last.x * D, last.y * D); ctx.lineTo(x * D, y * D); ctx.stroke();
+    const g = 22 * D; ctx.globalAlpha = .9; ctx.drawImage(glow.gold, x * D - g / 2, y * D - g / 2, g, g);
+  }
+}
+
+/* ── 21-4. 하늘을 그림으로: 바탕화면 그림과 영상이 함께 쓰는 '장면' ──
+   화면의 하늘과 같은 공식(spot·paintMilky·paintBg·moonCanvas)으로, 정해진 크기의 새 캔버스에 다시 그립니다.
+   장면의 하늘 좌표는 가로 1440 기준(lw×lh)이고, 실제 픽셀은 sc 배를 곱합니다. 그래서 4K 로 뽑아도 별 자리가 같습니다. */
+function makeScene(pw, ph) {
+  const lw = 1440, lh = Math.round(lw * ph / pw), sc = pw / lw, mp = { x: lw - 92, y: 112, r: 26 };
+  const bg = off(pw, ph); paintBg(bg.getContext('2d'), pw, ph);
+  const fl = off(pw, ph), fg = fl.getContext('2d'), r = rng(7), nF = clamp(Math.round(lw * lh / 2300), 220, 950);
+  for (let i = 0; i < nF; i++) {
+    const x = r() * pw, y = r() * ph, a = .18 + r() * r() * .8, s = .4 + r() * r() * 1.3, warm = r() < .18;
+    fg.globalAlpha = a;
+    if (s > 1.15) { const gz = s * 7 * sc; fg.globalCompositeOperation = 'lighter'; fg.drawImage(glow.white, x - gz / 2, y - gz / 2, gz, gz); fg.globalCompositeOperation = 'source-over'; }
+    else { fg.fillStyle = warm ? '#ffe6d0' : '#e8ecff'; const z = s * sc; fg.fillRect(x - z / 2, y - z / 2, z, z); }
+  }
+  const moonImg = moonCanvas(mp.r * sc), cache = new Map();
+  return {
+    pw, ph, lw, lh, sc, bg, fl, mp, moonImg,
+    pos: id => { if (!cache.has(id)) cache.set(id, spot(id, lw, lh, 70, 90, mp)); return cache.get(id); },
+    milky: n => { const c = off(pw, ph); paintMilky(c.getContext('2d'), lw, lh, sc, n); return c; }
+  };
+}
+// 바탕 + 은하수 + 먼 별 + 달
+function drawSceneBase(g, S, mw, mw2, mix) {
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(S.bg, 0, 0);
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = mw2 ? 1 - mix : 1; g.drawImage(mw, 0, 0);
+  if (mw2) { g.globalAlpha = mix; g.drawImage(mw2, 0, 0); }
+  g.globalAlpha = 1; g.drawImage(S.fl, 0, 0);
+  const x = S.mp.x * S.sc, y = S.mp.y * S.sc, R = S.mp.r * S.sc, hg = R * (5 + moon.lit * 4);
+  g.globalAlpha = .1 + .35 * moon.lit; g.drawImage(glow.gold, x - hg / 2, y - hg / 2, hg, hg);
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(S.moonImg, x - S.moonImg.width / 2, y - S.moonImg.height / 2);
+}
+/* 별과 별자리 선. items = [{ e, p(자리), a(보이는 정도 0~1), pop(커졌다 줄어드는 배율), wish }] */
+function drawSceneStars(g, S, items) {
+  const sc = S.sc, mn = Math.min(S.lw, S.lh), nowWk = weekKey(Date.now()), groups = new Map(), labels = [];
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineWidth = sc;
+  for (const it of items) { if (it.wish) continue; const k = weekKey(it.e.ts); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  for (const [wk, arr] of groups) {
+    arr.sort((a, b) => a.e.ts - b.e.ts);
+    const cur = wk === nowWk; let sx = 0, sy = 0, n = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const b = arr[i]; if (b.a < .05) continue;
+      sx += b.p.x; sy += b.p.y; n++;
+      if (!i) continue;
+      const a = arr[i - 1]; if (a.a < .05 || Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y) > mn * .55) continue;
+      g.globalAlpha = (cur ? .38 : .17) * Math.min(a.a, b.a); g.strokeStyle = cur ? '#ffe2a8' : '#c8d2ff';
+      g.beginPath(); g.moveTo(a.p.x * sc, a.p.y * sc); g.lineTo(b.p.x * sc, b.p.y * sc); g.stroke();
+    }
+    if (weeks[wk] && n >= 2) labels.push({ x: sx / n, y: sy / n, t: weeks[wk], cur });
+  }
+  for (const it of items) {
+    if (it.a < .01) continue;
+    const m = it.wish ? WISH : (MOOD[it.e.mood] || MOOD.calm), x = it.p.x * sc, y = it.p.y * sc;
+    const r0 = it.wish ? 2.4 : 1.7 + Math.min(1.5, (it.e.text || '').length / 300), R = r0 * sc * 1.15 * it.a * (it.pop || 1), G = R * 12;
+    g.globalAlpha = .9 * it.a; g.drawImage(glow[m.id] || glow.gold, x - G / 2, y - G / 2, G, G);
+    g.globalAlpha = it.a; g.fillStyle = it.wish ? '#fffaf0' : '#fff'; g.beginPath(); g.arc(x, y, R * .55, 0, 7); g.fill();
+    if (it.wish || r0 > 2.3) {
+      const L = R * 6.5, rot = it.p.rot, q4 = it.wish ? 4 : 2;
+      g.globalAlpha = .3 * it.a; g.strokeStyle = m.color; g.lineWidth = .7 * sc; g.beginPath();
+      for (let q = 0; q < q4; q++) { const an = rot + q * Math.PI / q4, l = it.wish && q % 2 ? L * .55 : L, cx = Math.cos(an) * l, cy = Math.sin(an) * l; g.moveTo(x - cx, y - cy); g.lineTo(x + cx, y + cy); }
+      g.stroke();
+    }
+  }
+  if (labels.length) {
+    g.globalCompositeOperation = 'source-over'; g.textAlign = 'center'; g.font = `${14 * sc}px 'Gowun Batang', serif`;
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8 * sc;
+    for (const l of labels) { g.globalAlpha = l.cur ? .78 : .42; g.fillStyle = l.cur ? '#ffe9c2' : '#dfe4ff'; g.fillText(l.t, l.x * sc, (l.y + 30) * sc); }
+    g.shadowBlur = 0;
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+}
+// 오른쪽 아래 작은 글씨(작업 표시줄에 가리지 않게 조금 위로)
+function sceneCaption(g, S, text, alpha = .5) {
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = alpha; g.textAlign = 'right'; g.fillStyle = '#e8ecff';
+  g.font = `500 ${13 * S.sc}px 'Pretendard Variable', Pretendard, system-ui, sans-serif`;
+  g.fillText(text, S.pw - 36 * S.sc, S.ph - 76 * S.sc); g.globalAlpha = 1;
+}
+// 한 장 그림. year 를 주면 그 해의 별만(영상의 '그림 저장'), 없으면 지금 하늘 전체와 이룬 소원까지.
+function renderStill(pw, ph, year) {
+  const S = makeScene(pw, ph), open1 = entries.filter(e => !capsule(e)).sort((a, b) => a.ts - b.ts);
+  const list = year == null ? open1 : open1.filter(e => new Date(e.ts).getFullYear() === year);
+  const upto = year == null ? open1.length : open1.filter(e => new Date(e.ts).getFullYear() <= year).length;
+  const c = off(pw, ph), g = c.getContext('2d');
+  drawSceneBase(g, S, S.milky(upto));
+  const items = list.map(e => ({ e, p: S.pos(e.id), a: 1 }));
+  if (year == null) for (const w of wishes) if (w.done && !w.gone) items.push({ e: wishEntry(w), wish: true, p: S.pos(w.id), a: 1 });
+  drawSceneStars(g, S, items);
+  sceneCaption(g, S, year == null ? `별이 되는 일기 · 별 ${list.length}개 · ${fmtYMDk.format(new Date())}` : `${year}년의 은하수 · 별 ${list.length}개`);
+  return c;
+}
+const toBlob = c => new Promise(r => { try { c.toBlob(b => r(b), 'image/png'); } catch (e) { r(null); } });
+async function saveStill(pw, ph, year, name) {
+  let c = null; try { c = renderStill(pw, ph, year); } catch (e) {}
+  const blob = c && await toBlob(c);
+  if (!blob) { toast('그림을 만들지 못했어요', '#ffb3d2'); return 'fail'; }
+  const res = await saveFile(blob, name);
+  if (res === 'fail') toast('이 화면에서는 그림을 저장할 수 없어요. 데스크톱 앱에서 저장해 보세요', '#ffb3d2');
+  return res;
+}
+/* 바탕화면 그림: 모니터 크기(배율 포함)로, 너무 작으면 1280×720 이상, 너무 크면 4K 이하로 맞춥니다. */
+$('#wallBtn').addEventListener('click', async () => {
+  const b = $('#wallBtn'); if (b.disabled || b.dataset.busy) return;
+  b.dataset.busy = '1'; Snd.pop();
+  const dpr = window.devicePixelRatio || 1;
+  let pw = Math.round((screen.width || W) * dpr), ph = Math.round((screen.height || H) * dpr);
+  const up = Math.max(1, 1280 / Math.max(pw, ph)), down = Math.min(1, 3840 / Math.max(pw, ph), Math.sqrt(3840 * 2160 / (pw * ph)));
+  pw = Math.round(pw * up * down); ph = Math.round(ph * up * down);
+  await new Promise(r => setTimeout(r, 60));
+  const res = await saveStill(pw, ph, null, `은하수-${dayKey(new Date())}.png`);
+  delete b.dataset.busy;
+  if (res === 'saved') { Snd.bell(WISH.root * 2, .06, { dur: 3, dry: .4, wet: .9 }); toast(APP ? '바탕화면 그림을 저장했어요. 그림을 오른쪽 클릭해서 바탕 화면 배경으로 설정하면 돼요' : '바탕화면 그림을 저장했어요', '#ffe3a6'); }
+});
+
+/* ── 21-5. 올해의 은하수 영상 ──
+   보고 있는 해의 별이 날짜 순서대로 떠오르고 은하수가 자라는 15~30초짜리 영상.
+   1280×720 캔버스에 그리면서 captureStream 으로 화면을, 소리 장치의 마지막 단(comp)에서 소리를 받아
+   MediaRecorder 로 담습니다. mp4 를 먼저 시도하고, 안 되면 webm 으로 담습니다.
+   담을 수 없는 곳에서는 미리보기만 보여 주고 '그림 저장'만 할 수 있습니다. */
+$('#filmBtn').addEventListener('click', () => { if ($('#filmBtn').disabled) return; Snd.pop(); const y = viewMonth.getFullYear(); switchTo(() => openFilm(y)); });
+function openFilm(year) {
+  const list = entries.filter(e => !capsule(e) && new Date(e.ts).getFullYear() === year).sort((a, b) => a.ts - b.ts);
+  if (!list.length) return;
+  const box = $('#fBox'); box.textContent = '';
+  const c = off(1280, 720); box.append(c);
+  $('#fTitle').textContent = `${year}년의 은하수`; $('#fAct').hidden = true; $('#fSave').hidden = false;
+  $('#fProg em').style.transform = 'scaleX(0)'; $('#fMsg').textContent = '하늘을 그리는 중이에요';
+  film = { year, list, c, rec: null, chunks: [], url: null, blob: null, ext: '', raf: 0, stopped: false, dest: null };
+  show('film', filmS);
+  const F = film;
+  setTimeout(() => { if (film === F) runFilm(F); }, reduce ? 50 : 480);
+}
+function runFilm(F) {
+  const S = makeScene(1280, 720), n = F.list.length, sc = S.sc;
+  const prior = entries.filter(e => !capsule(e) && new Date(e.ts).getFullYear() < F.year).length;
+  const snaps = Array.from({ length: 6 }, (_, k) => S.milky(prior + Math.round(n * k / 5)));
+  const DUR = clamp(12 + n * .25, 15, 30), T0 = 2.6, T1 = DUR - 4.4; // 별이 뜨는 구간 [T0, T1]
+  const y0 = new Date(F.year, 0, 1).getTime(), y1 = new Date(F.year + 1, 0, 1).getTime();
+  // 별이 뜨는 때: 그 해 안에서 쓴 날짜 비율대로(그래서 많이 쓴 달은 빠르게, 쉰 달은 잠깐 조용해집니다)
+  const items = F.list.map((e, i) => ({ e, p: S.pos(e.id), a: 0, pop: 1, at: T0 + (T1 - T0) * clamp((e.ts - y0) / (y1 - y0), 0, 1) + i * .0001, rang: false }));
+  const g = F.c.getContext('2d');
+  // 녹화 준비
+  let rec = null, mime = '';
+  const cands = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  if (window.MediaRecorder && F.c.captureStream) mime = cands.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || '';
+  if (mime) {
+    try {
+      const stream = F.c.captureStream(30);
+      if (Snd.on && Snd.ctx && Snd.comp && Snd.ctx.createMediaStreamDestination) {
+        try { const dest = Snd.ctx.createMediaStreamDestination(); Snd.comp.connect(dest); F.dest = dest; dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) {}
+      }
+      rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6 });
+      rec.ondataavailable = ev => { if (ev.data && ev.data.size) F.chunks.push(ev.data); };
+      rec.onstop = () => finishFilm(F, mime);
+    } catch (e) { rec = null; }
+  }
+  F.rec = rec;
+  $('#fMsg').textContent = rec ? '영상을 만드는 중이에요. 다 될 때까지 창을 열어 두세요' : '이 화면에서는 영상을 담을 수 없어서 미리보기만 보여 드려요';
+  if (rec) { try { rec.start(500); } catch (e) { F.rec = rec = null; } }
+  Snd.chime(MOOD.calm);
+  let t0 = null, lastBell = -1;
+  const text = (s, x, y, size, alpha, weight = 400, font = "'Gowun Batang', serif") => {
+    if (alpha <= .01) return;
+    g.globalAlpha = alpha; g.font = `${weight} ${size * sc}px ${font}`; g.fillStyle = '#fff4dc'; g.textAlign = 'center';
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * sc; g.fillText(s, x * sc, y * sc); g.shadowBlur = 0;
+  };
+  const bump = (t, a, b) => clamp((t - a) / .8, 0, 1) * (1 - clamp((t - b) / .8, 0, 1)); // a 에서 서서히 나타나 b 에서 서서히 사라짐
+  const step = now => {
+    if (F.stopped) return;
+    if (t0 == null) t0 = now;
+    const t = Math.min(DUR, (now - t0) / 1000);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const z = 1.06 - .06 * easeInOut(t / DUR); // 아주 천천히 뒤로 물러나는 카메라
+    g.translate(640, 360); g.scale(z, z); g.translate(-640, -360);
+    const pr = clamp((t - T0) / (T1 - T0), 0, 1) * 5, k = Math.min(4, Math.floor(pr)), f = pr - k;
+    drawSceneBase(g, S, snaps[k], snaps[k + 1], f);
+    for (const it of items) {
+      const u = t - it.at;
+      it.a = u <= 0 ? 0 : easeOut(clamp(u / .9, 0, 1));
+      it.pop = u > 0 && u < 3 ? 1 + 1.1 * Math.exp(-3.6 * u) * Math.sin(9 * u) : 1;
+      if (u > 0 && !it.rang) {
+        it.rang = true;
+        if (t - lastBell > .09) { lastBell = t; const m = MOOD[it.e.mood] || MOOD.calm; Snd.bell(m.root * 2 * STEP[new Date(it.e.ts).getDate() % 5], .05, { dur: 2.8, dry: .4, wet: .9, pan: clamp(it.p.x / S.lw * 2 - 1, -.8, .8) }); }
+      }
+    }
+    drawSceneStars(g, S, items);
+    // 막 뜬 별에서 퍼지는 고리
+    g.globalCompositeOperation = 'lighter';
+    for (const it of items) { const u = (t - it.at) / 1.3; if (u > 0 && u < 1) { g.globalAlpha = .45 * (1 - u); g.strokeStyle = (MOOD[it.e.mood] || MOOD.calm).color; g.lineWidth = 1.3 * sc; g.beginPath(); g.arc(it.p.x * sc, it.p.y * sc, easeOut(u) * 60 * sc, 0, 7); g.stroke(); } }
+    g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);
+    // 글씨: 처음엔 제목, 별이 뜨는 동안엔 지금 몇 월인지, 끝엔 별 개수
+    text(`${F.year}년의 은하수`, S.lw / 2, S.lh / 2 - 6, 54, bump(t, .3, 2.2));
+    text('별이 되는 일기', S.lw / 2, S.lh / 2 + 44, 18, bump(t, .6, 2.2) * .75, 500, "'Pretendard Variable', Pretendard, system-ui, sans-serif");
+    if (t > T0 - .3 && t < T1 + 1) {
+      const mo = new Date(y0 + (y1 - y0) * clamp((t - T0) / (T1 - T0), 0, .9999)).getMonth() + 1;
+      g.textAlign = 'left'; g.globalAlpha = .7 * bump(t, T0 - .3, T1 + .8); g.fillStyle = '#ffe9c2'; g.font = `${30 * sc}px 'Gowun Batang', serif`;
+      g.fillText(`${mo}월`, 64 * sc, (S.lh - 70) * sc);
+    }
+    text(`별 ${n}개`, S.lw / 2, S.lh - 120, 34, clamp((t - T1 - .6) / 1, 0, 1));
+    text(`${F.year}년, 나의 하늘`, S.lw / 2, S.lh - 84, 17, clamp((t - T1 - 1) / 1, 0, 1) * .75, 500, "'Pretendard Variable', Pretendard, system-ui, sans-serif");
+    g.globalAlpha = 1;
+    $('#fProg em').style.transform = `scaleX(${t / DUR})`;
+    if (t >= DUR) {
+      if (!F.endBell) { F.endBell = true; Snd.chime(WISH); }
+      if (F.rec && F.rec.state === 'recording') setTimeout(() => { try { if (F.rec && F.rec.state === 'recording') F.rec.stop(); } catch (e) { finishFilm(F, mime); } }, 600);
+      else if (!F.rec) previewDone(F);
+      return;
+    }
+    F.raf = requestAnimationFrame(step);
+  };
+  F.raf = requestAnimationFrame(step);
+}
+function previewDone(F) {
+  if (film !== F || F.stopped) return;
+  $('#fSave').hidden = true; $('#fAct').hidden = false;
+  $('#fMsg').textContent = '그림 저장으로 마지막 장면을 큰 그림으로 남길 수 있어요';
+}
+function finishFilm(F, mime) {
+  if (film !== F || F.stopped || F.blob) return;
+  if (F.dest) { try { Snd.comp.disconnect(F.dest); } catch (e) {} F.dest = null; }
+  F.rec = null; // 뒤의 하늘이 다시 움직입니다
+  const type = (mime || 'video/webm').split(';')[0];
+  F.blob = new Blob(F.chunks, { type }); F.ext = type === 'video/mp4' ? 'mp4' : 'webm';
+  if (!F.blob.size) { F.blob = null; return previewDone(F); }
+  F.url = URL.createObjectURL(F.blob);
+  const v = el('video'); v.src = F.url; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+  $('#fBox').append(v);
+  $('#fAct').hidden = false; $('#fSave').hidden = false;
+  $('#fMsg').textContent = `다 만들었어요. 영상 저장을 누르면 ${F.ext} 파일로 저장돼요`;
+}
+function closeFilm() {
+  const F = film; if (!F) return;
+  film = null; F.stopped = true; cancelAnimationFrame(F.raf);
+  if (F.rec && F.rec.state !== 'inactive') { try { F.rec.stop(); } catch (e) {} }
+  F.rec = null;
+  if (F.dest) { try { Snd.comp.disconnect(F.dest); } catch (e) {} F.dest = null; }
+  if (F.url) { const u = F.url; setTimeout(() => URL.revokeObjectURL(u), 1500); }
+  setTimeout(() => { if (!film) $('#fBox').textContent = ''; }, 500);
+}
+$('#fSave').addEventListener('click', async () => {
+  const F = film; if (!F || !F.blob) return;
+  Snd.pop();
+  const res = await saveFile(F.blob, `은하수-${F.year}.${F.ext}`);
+  if (res === 'saved') toast('영상을 저장했어요', '#ffe3a6');
+  else if (res === 'fail') toast('이 화면에서는 영상을 저장할 수 없어요. 데스크톱 앱에서 저장해 보세요', '#ffb3d2');
+});
+$('#fStill').addEventListener('click', async () => {
+  const F = film; if (!F) return;
+  Snd.pop();
+  const res = await saveStill(1920, 1080, F.year, `은하수-${F.year}.png`);
+  if (res === 'saved') toast('그림을 저장했어요', '#ffe3a6');
+});
+
+/* ── 21-6. 잠들기 전 알림과 자동 별병 백업 ──
+   데스크톱 앱: 알림 시각에 그날 일기가 없으면 윈도우 알림을 띄웁니다(main.js). 창을 보고 있을 때는 여기서 아래 알림 한 줄로.
+   웹: 이 화면이 열려 있을 때만, 아래 알림 한 줄과 짧은 안내로 알려 줍니다.
+   자동 백업은 데스크톱 앱에서만: 일주일이 지나면 별병을 문서 폴더에 담아 둡니다(최근 8개만 남김). */
+const swSet = (b, on) => b.setAttribute('aria-checked', String(!!on));
+function setUI() {
+  swSet($('#rmOn'), remind.on); $('#rmTime').value = remind.time; $('#rmTime').disabled = !remind.on;
+  setPop.querySelector('p').textContent = APP ? '그날 일기를 아직 안 썼을 때만 알려요' : '그날 일기를 아직 안 썼을 때, 이 화면이 열려 있으면 알려요';
+  $('#appOnly').hidden = !APP; $('#bkBox').hidden = !APP; $('#bkWeb').hidden = !!APP;
+  $('#bkSub').textContent = APP ? '일주일에 한 번 문서 폴더에 별병을 담아 둬요' : '일주일에 한 번 별병을 담아 두는 기능이에요';
+  if (APP && appSet) {
+    swSet($('#trayOn'), appSet.tray || appSet.login); $('#trayOn').disabled = !!appSet.login;
+    swSet($('#loginOn'), appSet.login); swSet($('#bkOn'), appSet.backup && appSet.backup.on);
+    const last = appSet.backup && appSet.backup.last;
+    $('#bkLast').textContent = last ? `마지막으로 담은 날: ${fmtYMDk.format(new Date(last))}` : '아직 담은 적이 없어요';
+  }
+}
+async function saveSet(patch) {
+  if (!APP) return;
+  try { const s = await APP.setSettings(patch); if (s) appSet = s; } catch (e) {}
+  if (open === 'set') setUI();
+}
+$('#setBtn').addEventListener('click', () => { setUI(); show('set', setPop); Snd.pop(); });
+$('#rmOn').addEventListener('click', () => {
+  remind.on = !remind.on; ls.set(K.remind, remind); Snd.pop(); setUI(); saveSet({ remind });
+  if (remind.on) toast(`매일 ${remind.time}에 그날 일기가 없으면 알려 드릴게요`, '#ffe3a6');
+});
+$('#rmTime').addEventListener('change', () => {
+  const v = $('#rmTime').value; if (!/^\d{2}:\d{2}$/.test(v)) return;
+  remind.time = v; ls.set(K.remind, remind); ls.del(K.remindDay); saveSet({ remind });
+});
+$('#trayOn').addEventListener('click', () => { if (!appSet || appSet.login) return; Snd.pop(); saveSet({ tray: !appSet.tray }); });
+$('#loginOn').addEventListener('click', () => { if (!appSet) return; Snd.pop(); saveSet({ login: !appSet.login }); });
+$('#bkOn').addEventListener('click', () => { if (!appSet) return; Snd.pop(); saveSet({ backup: { on: !(appSet.backup && appSet.backup.on) } }); });
+let bkBusy = false;
+async function doBackup(auto) {
+  if (!APP || bkBusy || !entries.length) return false;
+  bkBusy = true;
+  try {
+    const r = await APP.backup(await packJar());
+    if (r && r.ok) { if (appSet) appSet.backup = Object.assign({}, appSet.backup, { last: r.last }); if (open === 'set') setUI(); return true; }
+    if (!auto) toast('별병을 담지 못했어요', '#ffb3d2');
+  } catch (e) { if (!auto) toast('별병을 담지 못했어요', '#ffb3d2'); }
+  finally { bkBusy = false; }
+  return false;
+}
+function autoBackup() {
+  if (!APP || !appSet || !appSet.backup || !appSet.backup.on || !entries.length) return;
+  if (Date.now() - (appSet.backup.last || 0) < 7 * 864e5) return;
+  doBackup(true);
+}
+$('#bkNow').addEventListener('click', async () => {
+  if (!entries.length) { toast('아직 담을 별이 없어요', '#ffe3a6'); return; }
+  Snd.pop();
+  if (await doBackup(false)) { Snd.bell(MOOD.joy.root * 2, .06, { dur: 3, dry: .4, wet: .9 }); toast(`별 ${entries.length}개를 문서 폴더에 담았어요`, '#ffe3a6'); }
+});
+$('#bkOpen').addEventListener('click', () => { Snd.pop(); if (APP) APP.openBackupFolder().catch(() => {}); });
+// 마지막으로 일기를 쓴 날을 앱에 알려 둡니다(알림을 띄울지 정할 때 씀).
+function reportToApp() {
+  if (!APP) return;
+  const last = entries.reduce((m, e) => Math.max(m, e.ts), 0);
+  try { APP.report({ lastDay: last ? dayKey(new Date(last)) : '' }); } catch (e) {}
+}
+function checkRemind() {
+  const today = dayKey(new Date()), wrote = entries.some(e => dayKey(new Date(e.ts)) === today);
+  if (wrote || !remind.on) { if (remindShown) { remindShown = false; memoUI(0); } return; }
+  const [hh, mm] = remind.time.split(':').map(Number), now = new Date();
+  if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return;
+  if (ls.get(K.remindDay, '') === today) { if (!remindShown) { remindShown = true; memoUI(0); } return; }
+  if (document.visibilityState !== 'visible') return;
+  ls.set(K.remindDay, today); remindShown = true; memoUI(0);
+  if (!open) { Snd.bell(MOOD.calm.root * 2, .05, { dur: 3, dry: .4, wet: .9 }); toast('오늘 별 하나 띄울까요?', '#ffe3a6'); }
+}
+
 /* ── 20. 시작 ─────────────────────────────────────────────────────── */
 function start() {
   const probe = el('div'); probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px)';
@@ -2027,10 +2979,17 @@ function start() {
   const intro = [...entries];
   entries = []; applyEntries(intro, true);
   newestId = intro.length ? intro[intro.length - 1].id : null;
+  syncWishStars(); checkCapsules(true); denseTip();
+  setInterval(checkRemind, 30000); setTimeout(checkRemind, 6000);
+  if (APP) {
+    try { APP.onCommand(cmd => { if (cmd === 'compose' && open !== 'compose') { if (open) switchTo(() => openCompose(null)); else openCompose(null); } }); } catch (e) {}
+    APP.getSettings().then(s => { appSet = s; if (s && s.remind) { remind = { on: !!s.remind.on, time: s.remind.time }; ls.set(K.remind, remind); } }).catch(() => {});
+    setTimeout(autoBackup, 20000); setInterval(autoBackup, 3600000);
+  }
   addEventListener('resize', () => { clearTimeout(start._r); start._r = setTimeout(() => resize(), 150); });
   // 1분마다: 달 모양을 맞추고, 자정이 지나 날짜가 바뀌었으면 '1년 전 오늘'을 다시 찾습니다.
   let today = dayKey(new Date());
-  const dayCheck = () => { const d = dayKey(new Date()); if (d !== today) { today = d; findAnniv(); } };
+  const dayCheck = () => { const d = dayKey(new Date()); if (d !== today) { today = d; findAnniv(); } checkCapsules(false); };
   setInterval(() => { const m = moonNow(); if (Math.abs(m.age - moon.age) > .2) buildMoon(); dayCheck(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { dayCheck(); const m = moonNow(); if (Math.abs(m.age - moon.age) > .2) buildMoon(); } });
   // 앱을 닫거나 새로 고치기 직전에 쓰던 글을 저장합니다(입력 뒤 0.4초 기다리는 사이에 닫아도 남게).

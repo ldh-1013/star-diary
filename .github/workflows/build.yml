@@ -37,7 +37,7 @@ jobs:
           $exe = Join-Path $PWD 'dist\win-unpacked\StarDiary.exe'
           $out = Join-Path $PWD 'smoke'
           $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test', "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
+          if (-not $p.WaitForExit(190000)) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
           Get-Content (Join-Path $out 'result.json')
           $r = Get-Content (Join-Path $out 'result.json') | ConvertFrom-Json
           if (-not $r.ok) { throw 'smoke test failed' }

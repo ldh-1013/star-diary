@@ -22,11 +22,20 @@
      그 컴퓨터에서는 가속을 끄고 스스로 다시 켭니다. 이 결정은 gpu-off.json 파일에 남아 다음부터 계속 적용됩니다.
      직접 끄고 싶으면 %APPDATA%\별이 되는 일기 폴더에 disable-gpu 라는 빈 파일을 만들면 됩니다.
 
+  8. 잠들기 전 알림, 작업 표시줄에 남기, 컴퓨터 켤 때 켜기, 자동 별병 백업(1.2.0)
+     설정은 %APPDATA%\별이 되는 일기\settings.json 에 둡니다. 페이지의 설정 창에서 직접 켜고 끕니다.
+     - 잠들기 전 알림: 정한 시각이 지났는데 그날 일기가 없으면 Windows 알림을 하루 한 번 띄웁니다.
+       앱이 켜져 있어야 하므로, 창을 닫아도 알림을 받으려면 '창을 닫아도 알림 받기'를 켭니다.
+     - 창을 닫아도 알림 받기(tray): 창을 닫으면 끄지 않고 작업 표시줄 오른쪽 아이콘으로 숨깁니다.
+     - 컴퓨터 켤 때 같이 켜기(login): 로그인할 때 창 없이 조용히(--hidden) 켜집니다. 켜면 tray 도 함께 켜집니다.
+     - 자동 별병 백업: 페이지가 일주일에 한 번 별병을 만들어 넘기면 문서\별이 되는 일기\자동 별병 폴더에
+       '별병-날짜.stars' 로 저장하고, 가장 최근 8개만 남깁니다.
+
   --smoke-test <폴더> 로 실행하면(빌드 확인용) 임시 저장소에서 일기를 하나 써 보고,
   별병에 담아 저장하고, 별 12개가 든 별병을 열어 풀어놓은 뒤 화면을 PNG 로 찍고
   결과를 result.json 에 적고 스스로 꺼집니다. 평소 사용에는 쓰이지 않습니다.
 */
-const { app, BrowserWindow, Menu, session } = require('electron');
+const { app, BrowserWindow, Menu, session, ipcMain, Tray, Notification, nativeImage, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -107,6 +116,30 @@ function restartWithoutGpu(why) {
   return true;
 }
 
+/* ── 설정(settings.json) ────────────────────────────────────
+   페이지에서 온 값은 그대로 믿지 않고 모양을 다시 맞춰 저장합니다. */
+function normSettings(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const r = o.remind && typeof o.remind === 'object' ? o.remind : {}, b = o.backup && typeof o.backup === 'object' ? o.backup : {};
+  const s = {
+    remind: { on: r.on === true, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) ? r.time : '22:30' },
+    tray: o.tray === true,
+    login: o.login === true,
+    backup: { on: b.on !== false, last: Number.isFinite(b.last) && b.last > 0 ? b.last : 0 }
+  };
+  if (s.login) s.tray = true; // 창 없이 켜지므로, 작업 표시줄 아이콘이 있어야 창을 열 수 있음
+  return s;
+}
+let settings = normSettings(readJson(dataPath('settings.json')));
+const saveSettings = () => writeJson(dataPath('settings.json'), settings);
+const pad2 = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+// 로그인할 때 켜지면서 창은 띄우지 않기(작업 표시줄 아이콘이 있을 때만)
+const startHidden = !smokeDir && process.argv.includes('--hidden') && settings.tray;
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+if (process.platform === 'win32') app.setAppUserModelId('com.ldh1013.stardiary'); // Windows 알림에 앱 이름과 아이콘이 나오게
+
 log('start', 'v' + app.getVersion(), 'electron ' + process.versions.electron, 'args:', JSON.stringify(process.argv.slice(1).map(a => /\.stars$/i.test(a) ? '<jar file>' : a)));
 
 // 한 번에 하나만 실행. 이미 켜져 있으면 그 창을 앞으로 가져오게 하고 이쪽은 바로 끝냅니다.
@@ -169,6 +202,7 @@ function createWindow() {
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'), // window.starApp (설정·알림·백업 창구)
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -200,9 +234,10 @@ function createWindow() {
   }
   win.loadFile(path.join(__dirname, 'app', 'index.html'), renderLevel ? { query: { lite: String(renderLevel) } } : undefined);
   // 혹시 ready-to-show 가 오지 않아도 창은 3초 뒤에 반드시 보이게 합니다.
-  const showT = setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) { log('ready-to-show late -> show anyway'); win.show(); } }, 3000);
+  // (컴퓨터 켤 때 조용히 켜진 경우는 창을 띄우지 않고 작업 표시줄 아이콘만 둡니다.)
+  const showT = setTimeout(() => { if (!startHidden && win && !win.isDestroyed() && !win.isVisible()) { log('ready-to-show late -> show anyway'); win.show(); } }, 3000);
   win.once('ready-to-show', () => {
-    clearTimeout(showT); log('ready-to-show'); win.show();
+    clearTimeout(showT); log('ready-to-show' + (startHidden ? ' (hidden start)' : '')); if (!startHidden) win.show();
     // 빌드 확인용: '응답 없음' 상황을 일부러 만들어 도우미가 고치는지 봅니다(가속이 켜져 있을 때만).
     if ((process.env.STARDIARY_TEST_FREEZE === '1' && !gpuOff) || (process.env.STARDIARY_TEST_FREEZE === 'always' && renderLevel < 2)) { log('test: freezing for 40s'); const t = Date.now() + 40000; while (Date.now() < t) {} }
   });
@@ -210,7 +245,20 @@ function createWindow() {
   win.webContents.once('did-finish-load', () => {
     pageReady = true; log('page loaded');
     if (pendingJar) { const p = pendingJar; pendingJar = null; setTimeout(() => openJarFile(p), 1200); }
+    if (pendingCmd) { const c = pendingCmd; pendingCmd = null; setTimeout(() => sendCmd(c), 1500); }
   });
+  // 창 닫기: '창을 닫아도 알림 받기'가 켜져 있으면 끄지 않고 숨깁니다. 처음 한 번은 어디 있는지 알려 줍니다.
+  win.on('close', e => {
+    if (!settings.tray || quitting || smokeDir || !tray) return;
+    e.preventDefault(); win.hide();
+    if (!fs.existsSync(dataPath('tray-tip.json'))) {
+      writeJson(dataPath('tray-tip.json'), { at: new Date().toISOString() });
+      try { tray.displayBalloon({ title: '별이 되는 일기', content: '창을 닫아도 여기 작업 표시줄 오른쪽에 켜져 있어요. 끄려면 아이콘을 오른쪽 클릭해서 끝내기를 눌러요.', iconType: 'none' }); } catch (err) {}
+    }
+  });
+  // Windows를 끄거나 로그아웃할 때는 숨기지 말고 그대로 꺼지게 합니다.
+  win.on('query-session-end', () => { quitting = true; });
+  win.on('session-end', () => { quitting = true; });
 
   // 외부로 나가는 길을 모두 막습니다.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -227,27 +275,146 @@ function createWindow() {
 // 이미 켜져 있을 때 또 실행하면(바로가기나 별병 파일을 두 번 누름) 기존 창을 앞으로 가져오고 별병을 엽니다.
 app.on('second-instance', (e, argv) => {
   log('second-instance');
-  if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  if (!argv.includes('--hidden')) showWin();
   openJarFile(jarArg(argv));
+});
+
+/* ── 창 보이기, 페이지에 일 시키기 ── */
+let tray = null, pendingCmd = null;
+function showWin() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+  win.focus();
+}
+function sendCmd(cmd) {
+  if (!win || win.isDestroyed()) return;
+  if (!pageReady) { pendingCmd = cmd; return; }
+  win.webContents.send('command', cmd);
+}
+
+/* ── 작업 표시줄 오른쪽 아이콘(tray) ── */
+function applyTray() {
+  if (smokeDir) return;
+  if (settings.tray && !tray) {
+    try {
+      const scale = (require('electron').screen.getPrimaryDisplay().scaleFactor || 1);
+      const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: Math.round(16 * scale), height: Math.round(16 * scale), quality: 'best' });
+      tray = new Tray(img);
+      tray.setToolTip('별이 되는 일기');
+      tray.setContextMenu(Menu.buildFromTemplate([
+        { label: '열기', click: showWin },
+        { label: '일기 쓰기', click: () => { showWin(); sendCmd('compose'); } },
+        { type: 'separator' },
+        { label: '끝내기', click: () => { quitting = true; app.quit(); } }
+      ]));
+      tray.on('click', showWin);
+      log('tray on');
+    } catch (err) { log('tray failed', String(err && err.message || err)); tray = null; }
+  } else if (!settings.tray && tray) { tray.destroy(); tray = null; log('tray off'); }
+}
+// 컴퓨터 켤 때 같이 켜기. 레지스트리 Run 항목 이름은 StarDiary(제거할 때 installer.nsh 가 지움).
+function applyLogin() {
+  if (smokeDir || !app.isPackaged) return;
+  try { app.setLoginItemSettings({ openAtLogin: settings.login, path: process.execPath, args: ['--hidden'], name: 'StarDiary' }); log('open at login', settings.login); }
+  catch (err) { log('login item failed', String(err && err.message || err)); }
+}
+
+/* ── 잠들기 전 알림 ──
+   30초마다 확인: 알림이 켜져 있고, 정한 시각이 지났고, 오늘 일기가 없고(페이지가 알려 준 마지막 날),
+   오늘 아직 알리지 않았으면 Windows 알림. 창을 보고 있는 중이면 페이지가 화면 안에서 알려 주므로 넘어갑니다. */
+let lastDay = null;
+function checkRemind() {
+  if (smokeDir || !settings.remind.on || lastDay === null) return;
+  const now = new Date(), today = dayKey(now), [hh, mm] = settings.remind.time.split(':').map(Number);
+  if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm || lastDay === today) return;
+  if ((readJson(dataPath('remind-day.json')) || {}).day === today) return;
+  if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()) return;
+  if (!Notification.isSupported()) return;
+  writeJson(dataPath('remind-day.json'), { day: today });
+  try {
+    const n = new Notification({ title: '별이 되는 일기', body: '오늘 별 하나 띄울까요?', icon: path.join(__dirname, 'build', 'icon.png') });
+    n.on('click', () => { showWin(); sendCmd('compose'); });
+    n.show(); log('reminder shown');
+  } catch (err) { log('reminder failed', String(err && err.message || err)); }
+}
+
+/* ── 페이지와 주고받기(preload.js 의 starApp) ──
+   우리 페이지(file://)에서 온 요청만 받습니다. */
+const fromPage = e => { try { return String((e.senderFrame && e.senderFrame.url) || '').startsWith('file://'); } catch (err) { return false; } };
+const backupDir = () => smokeDir ? path.join(smokeDir, 'backups') : path.join(app.getPath('documents'), '별이 되는 일기', '자동 별병');
+ipcMain.handle('settings:get', e => fromPage(e) ? settings : null);
+ipcMain.handle('settings:set', (e, patch) => {
+  if (!fromPage(e) || !patch || typeof patch !== 'object') return settings;
+  const before = settings;
+  settings = normSettings({
+    // 시각이 'HH:MM' 모양이 아니면 원래 시각을 그대로 둡니다.
+    remind: Object.assign({}, before.remind, patch.remind && typeof patch.remind === 'object'
+      ? { on: 'on' in patch.remind ? patch.remind.on : before.remind.on, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(patch.remind.time) ? patch.remind.time : before.remind.time } : {}),
+    tray: 'tray' in patch ? patch.tray : before.tray,
+    login: 'login' in patch ? patch.login : before.login,
+    backup: Object.assign({}, before.backup, patch.backup && typeof patch.backup === 'object' ? { on: patch.backup.on } : {}, { last: before.backup.last })
+  });
+  if (before.remind.time !== settings.remind.time || (!before.remind.on && settings.remind.on)) { try { fs.unlinkSync(dataPath('remind-day.json')); } catch (err) {} }
+  saveSettings(); applyTray();
+  if (before.login !== settings.login) applyLogin();
+  log('settings', JSON.stringify({ remind: settings.remind, tray: settings.tray, login: settings.login, backup: settings.backup.on }));
+  return settings;
+});
+ipcMain.on('report', (e, info) => {
+  if (!fromPage(e) || !info || typeof info.lastDay !== 'string' || !/^(\d{4}-\d{2}-\d{2})?$/.test(info.lastDay)) return;
+  lastDay = info.lastDay;
+});
+ipcMain.handle('backup', (e, data) => {
+  if (!fromPage(e) || typeof data !== 'string' || data.length > 300 * 1024 * 1024) return { ok: false };
+  try { const o = JSON.parse(data); if (!o || o.kind !== 'star-diary/jar') return { ok: false }; } catch (err) { return { ok: false }; }
+  try {
+    const dir = backupDir(), name = '별병-' + dayKey() + '.stars', tmp = path.join(dir, name + '.tmp');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(tmp, data); fs.renameSync(tmp, path.join(dir, name)); // 다 쓴 다음에 이름을 바꿔서, 쓰다 끊겨도 반쪽 파일이 남지 않게
+    // 가장 최근 8개만 남깁니다(이 폴더의 '별병-날짜.stars' 모양 파일만 건드림).
+    const files = fs.readdirSync(dir).filter(f => /^별병-\d{4}-\d{2}-\d{2}\.stars$/.test(f)).sort();
+    for (const f of files.slice(0, -8)) { try { fs.unlinkSync(path.join(dir, f)); } catch (err) {} }
+    settings.backup.last = Date.now(); saveSettings();
+    log('backup saved (' + Math.round(data.length / 1024) + ' KB, keeping ' + Math.min(8, files.length) + ')');
+    return { ok: true, last: settings.backup.last };
+  } catch (err) { log('backup failed', String(err && err.message || err)); return { ok: false }; }
+});
+ipcMain.handle('backup:open', async e => {
+  if (!fromPage(e)) return false;
+  try { const d = backupDir(); fs.mkdirSync(d, { recursive: true }); return !(await shell.openPath(d)); } catch (err) { return false; }
 });
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   try { log('gpu status', JSON.stringify(app.getGPUFeatureStatus())); } catch (e) {}
-  // '별 담기'로 파일을 내려받을 때: 저장 창을 '문서' 폴더에서 .stars 형식으로 엽니다.
+  // 페이지에서 파일을 내려받을 때 저장 창을 엽니다. 종류마다 알맞은 폴더와 형식으로.
+  //   별병(.stars) → 문서, 그림(.png) → 사진, 영상(.mp4/.webm) → 동영상
+  const KINDS = {
+    '.stars': { title: '별병 저장하기', name: '별병', dir: 'documents' },
+    '.png': { title: '그림 저장하기', name: '그림', dir: 'pictures' },
+    '.mp4': { title: '영상 저장하기', name: '영상', dir: 'videos' },
+    '.webm': { title: '영상 저장하기', name: '영상', dir: 'videos' }
+  };
   session.defaultSession.on('will-download', (e, item) => {
-    if (smokeDir) { item.setSavePath(path.join(smokeDir, 'packed.stars')); return; }
+    const ext = path.extname(item.getFilename()).toLowerCase(), k = KINDS[ext];
+    if (smokeDir) { item.setSavePath(path.join(smokeDir, ext === '.stars' ? 'packed.stars' : 'saved' + ext)); return; }
+    let dir; try { dir = app.getPath(k ? k.dir : 'downloads'); } catch (err) { dir = app.getPath('documents'); }
     item.setSaveDialogOptions({
-      title: '별병 저장하기',
-      defaultPath: path.join(app.getPath('documents'), item.getFilename()),
+      title: k ? k.title : '저장하기',
+      defaultPath: path.join(dir, item.getFilename()),
       buttonLabel: '저장',
-      filters: [{ name: '별병', extensions: ['stars'] }]
+      filters: k ? [{ name: k.name, extensions: [ext.slice(1)] }] : []
     });
   });
+  applyTray();
+  if (settings.login) applyLogin(); // 앱을 새 버전으로 바꿔 깔아도 시작 항목이 새 exe 를 가리키게
+  setInterval(checkRemind, 30000);
   createWindow();
   if (!smokeDir) openJarFile(jarArg(process.argv));
 });
-app.on('window-all-closed', () => app.quit());
+// 창이 모두 닫히면 끕니다. (작업 표시줄 아이콘이 켜져 있으면 창은 닫히지 않고 숨기만 하므로 여기 오지 않음)
+app.on('window-all-closed', () => { if (!tray || quitting || smokeDir) app.quit(); });
 
 /* ── 자가 복구 ──────────────────────────────────────────
    창이 '끝까지 잘 켜졌는지' 확인하고, 아니면 고칩니다.
@@ -289,7 +456,16 @@ function watchHealth(w) {
   });
   // 화면 밝기 + 대답 검사: 페이지가 뜨고 5초 뒤.
   wc.on('did-finish-load', () => { clearTimeout(loadT); setTimeout(async () => {
-    if (w.isDestroyed() || !w.isVisible() || w.isMinimized()) return;
+    if (w.isDestroyed()) return;
+    // 창 없이 조용히 켜진 경우: 화면은 찍을 수 없으니 '페이지가 바로 대답하는지'로만 확인합니다.
+    if (startHidden && !w.isVisible()) {
+      try {
+        await withTimeout(wc.executeJavaScript('document.readyState'), 5000);
+        if (!healthy) { healthy = true; log('healthy (hidden start)'); markLaunch({ healthy: true }); if (watchdog) { try { watchdog.send('stop'); } catch (e) {} watchdog = null; } }
+      } catch (e) { log('hidden start check failed', String(e && e.message || e)); }
+      return;
+    }
+    if (!w.isVisible() || w.isMinimized()) return;
     try {
       const [cw, ch] = w.getContentSize();
       const img = await withTimeout(wc.capturePage({ x: Math.round(cw * .2), y: Math.round(ch * .25), width: Math.round(cw * .6), height: Math.round(ch * .5) }), 8000);
@@ -377,7 +553,7 @@ function runSmokeTest(w) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = async name => { const img = await wc.capturePage(); fs.writeFileSync(path.join(smokeDir, name), img.toPNG()); };
   const finish = (result) => { fs.writeFileSync(path.join(smokeDir, 'result.json'), JSON.stringify(result, null, 2)); app.exit(result.ok ? 0 : 1); };
-  setTimeout(() => finish({ ok: false, reason: 'timeout', errors }), 100000);
+  setTimeout(() => finish({ ok: false, reason: 'timeout', errors }), 140000);
   wc.once('did-finish-load', async () => {
     try {
       await wait(3000); await shot('1-sky.png');
@@ -430,7 +606,52 @@ function runSmokeTest(w) {
         saved: JSON.parse(localStorage.getItem('starDiary.entries.v1') || '[]').length
       })`);
       const jarOk = !!packed && packed.count === 1 && after.saved === 13;
-      finish({ ok: errors.length === 0 && state.saved === 1 && jarOk, state, packed: packed && { kind: packed.kind, count: packed.count }, preview, after, errors });
+
+      // 1.2.0: 앱 창구(starApp) - 설정 저장, 자동 별병 백업
+      const bridge = await wc.executeJavaScript(`(async () => {
+        if (!window.starApp) return { ok: false };
+        const s = await starApp.setSettings({ remind: { on: true, time: '21:15' } });
+        const g = await starApp.getSettings();
+        const bad = await starApp.setSettings({ remind: { time: '99:99' }, login: 'yes' }); // 이상한 값은 걸러져야 함
+        return { ok: true, set: s.remind, get: g.remind, bad: { time: bad.remind.time, login: bad.login } };
+      })()`);
+      await wc.executeJavaScript(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+      await wait(600);
+      await wc.executeJavaScript(`document.querySelector('#setBtn').click()`);
+      await wait(900); await shot('9-settings.png');
+      await wc.executeJavaScript(`document.querySelector('#bkNow').click()`);
+      await wait(3000);
+      const bdir = path.join(smokeDir, 'backups');
+      const backups = fs.existsSync(bdir) ? fs.readdirSync(bdir).filter(f => f.endsWith('.stars')) : [];
+      const backupOk = backups.length === 1 && JSON.parse(fs.readFileSync(path.join(bdir, backups[0]), 'utf8')).count === 13;
+      const bridgeOk = bridge.ok && bridge.set.on === true && bridge.get.time === '21:15' && bridge.bad.time === '21:15' && bridge.bad.login === false;
+      await wc.executeJavaScript(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+      await wait(700);
+
+      // 1.2.0: 바탕화면 그림, 올해의 은하수 영상
+      await wc.executeJavaScript(`document.querySelector('#wallBtn').click()`, true);
+      await wait(4000);
+      const pngFile = path.join(smokeDir, 'saved.png');
+      const wallSize = fs.existsSync(pngFile) ? fs.statSync(pngFile).size : 0;
+      await wc.executeJavaScript(`document.querySelector('#reviewBtn').click()`);
+      await wait(1200);
+      await wc.executeJavaScript(`document.querySelector('#filmBtn').click()`, true);
+      await wait(6000); await shot('10-film.png');
+      let film = null;
+      for (let i = 0; i < 40 && !film; i++) {
+        await wait(1000);
+        film = await wc.executeJavaScript(`(() => { const a = document.querySelector('#fAct'); return a && !a.hidden ? { msg: document.querySelector('#fMsg').textContent, canSave: !document.querySelector('#fSave').hidden } : null; })()`);
+      }
+      let videoSize = 0;
+      if (film && film.canSave) {
+        await wc.executeJavaScript(`document.querySelector('#fSave').click()`, true);
+        await wait(4000);
+        for (const ext of ['.mp4', '.webm']) { const f = path.join(smokeDir, 'saved' + ext); if (fs.existsSync(f)) videoSize = fs.statSync(f).size; }
+      }
+      await shot('11-film-done.png');
+      const keepOk = wallSize > 50000 && !!film && film.canSave && videoSize > 20000;
+      finish({ ok: errors.length === 0 && state.saved === 1 && jarOk && bridgeOk && backupOk && keepOk, state, packed: packed && { kind: packed.kind, count: packed.count }, preview, after,
+        bridge, backups, wallSize, film, videoSize, errors });
     } catch (err) {
       finish({ ok: false, reason: String(err && err.stack || err), errors });
     }
