@@ -287,8 +287,10 @@ function watchdogMain() {
       fired = true;
       log('app not responding for 15s -> turn off hardware acceleration and restart');
       try { fs.writeFileSync(cfg.gpuFile, JSON.stringify({ why: 'window not responding (watchdog)', at: new Date().toISOString(), version: cfg.version })); } catch (e) {}
-      try { cp.execFileSync('taskkill', ['/PID', String(cfg.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); } catch (e) { try { process.kill(cfg.pid); } catch (e2) {} }
+      // 메인만 끕니다(/T 로 '딸린 프로세스까지' 끄면 도우미 자신도 같이 꺼짐). 화면·그래픽 프로세스는 메인이 꺼지면 따라 꺼집니다.
+      try { cp.execFileSync('taskkill', ['/PID', String(cfg.pid), '/F'], { windowsHide: true, stdio: 'ignore' }); } catch (e) { try { process.kill(cfg.pid); } catch (e2) {} }
       setTimeout(() => {
+        log('old app closed, starting again');
         const env = Object.assign({}, process.env); delete env.ELECTRON_RUN_AS_NODE; delete env.STARDIARY_WD;
         try { cp.spawn(cfg.exe, cfg.args, { detached: true, stdio: 'ignore', env }).unref(); log('restarted app'); } catch (e) { log('restart failed ' + e.message); }
         process.exit(0);
