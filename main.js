@@ -68,12 +68,34 @@ const dataPath = name => path.join(app.getPath('userData'), name);
 function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
 function writeJson(p, o) { try { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(o)); } catch (e) {} }
 let gpuOff = false, healthy = false, launch = null, watchdog = null;
+/* 그리기 부담 단계(0 보통, 1 가볍게, 2 아주 가볍게). 페이지 주소 뒤에 ?lite=단계 로 알려 줍니다.
+   render-mode.json 에 저장한 단계는 다음 실행에도 이어집니다(한 번 멈춘 컴퓨터는 계속 가볍게).
+   그래픽 카드를 못 쓰고 CPU로만 그리는 컴퓨터는 저장된 값과 상관없이 최소 1단계로 시작합니다. */
+let renderLevel = 0;
+const savedLevel = () => { const o = readJson(dataPath('render-mode.json')); return o && Number.isInteger(o.level) ? Math.max(0, Math.min(2, o.level)) : 0; };
+function saveLevel(level, why) {
+  level = Math.max(0, Math.min(2, level));
+  writeJson(dataPath('render-mode.json'), { level, why, at: new Date().toISOString(), version: app.getVersion() });
+  log('drawing will be lighter from now on: level', level, '(' + why + ')');
+  return level;
+}
 function turnGpuOff(why) {
   writeJson(dataPath('gpu-off.json'), { why, at: new Date().toISOString(), version: app.getVersion() });
   log('hardware acceleration will be off from now on:', why);
 }
 function markLaunch(patch) { if (!launch || smokeDir) return; Object.assign(launch, patch); writeJson(dataPath('last-launch.json'), launch); }
 // 가속을 켠 상태에서 문제가 생기면: 가속을 끄고 앱을 새로 켭니다(같은 실행 안에서는 끌 수 없어서).
+// 가속이 이미 꺼져 있거나 원래 CPU로만 그리는데도 문제가 나면: 그리기를 한 단계 가볍게 하고 앱을 새로 켭니다.
+function restartLighter(why) {
+  if (renderLevel >= 2 || smokeDir) return false;
+  log('problem while drawing:', why, '-> restart with lighter drawing');
+  saveLevel(renderLevel + 1, why);
+  markLaunch({ clean: true });
+  if (watchdog) { try { watchdog.send('stop'); } catch (e) {} }
+  app.relaunch({ args: process.argv.slice(1) });
+  app.exit(0);
+  return true;
+}
 function restartWithoutGpu(why) {
   if (gpuOff || smokeDir) return false;
   log('problem with hardware acceleration:', why, '-> restart without it');
@@ -99,16 +121,20 @@ if (!smokeDir && gotLock) {
     : fs.existsSync(dataPath('gpu-off.json')) ? 'earlier problem: ' + ((readJson(dataPath('gpu-off.json')) || {}).why || '?')
     : null;
   if (why) gpuOff = true;
-  else {
-    const last = readJson(dataPath('last-launch.json'));
-    if (last && last.gpu && !last.healthy && !last.clean) { turnGpuOff('last launch froze before it finished starting'); gpuOff = true; }
+  renderLevel = savedLevel();
+  const last = readJson(dataPath('last-launch.json'));
+  if (last && !last.healthy && !last.clean) {
+    // 지난번에 잘 켜지지도, 정상적으로 꺼지지도 못함 = 멈춰서 강제로 닫혔다는 뜻
+    if (last.gpu && !gpuOff) { turnGpuOff('last launch froze before it finished starting'); gpuOff = true; }
+    if (renderLevel < 2 && (last.level || 0) >= renderLevel) renderLevel = saveLevel((last.level || 0) + 1, 'last launch froze before it finished starting');
   }
   if (gpuOff) { app.disableHardwareAcceleration(); log('hardware acceleration: off (' + (why || 'last launch froze') + ')'); }
   else log('hardware acceleration: on');
-  launch = { pid: process.pid, at: new Date().toISOString(), version: app.getVersion(), gpu: !gpuOff, healthy: false, clean: false };
+  launch = { pid: process.pid, at: new Date().toISOString(), version: app.getVersion(), gpu: !gpuOff, level: renderLevel, healthy: false, clean: false };
   markLaunch({});
   app.on('will-quit', () => markLaunch({ clean: true }));
-  if (!gpuOff) startWatchdog();
+  // 감시 도우미는 더 내려갈 단계가 남아 있는 동안 띄웁니다(가속 끄기 또는 그리기를 더 가볍게).
+  if (!gpuOff || renderLevel < 2) startWatchdog();
 }
 
 
@@ -152,13 +178,33 @@ function createWindow() {
     }
   });
 
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // CPU로만 그리는 컴퓨터(그래픽 카드 가속이 꺼졌거나 Windows가 막음)는 최소 1단계로 시작합니다.
+  if (!smokeDir) {
+    try {
+      const st = app.getGPUFeatureStatus() || {};
+      const soft = /^disabled/.test(String(st.gpu_compositing || '')) || /^disabled/.test(String(st['2d_canvas'] || ''));
+      if (soft && renderLevel < 1) { renderLevel = 1; log('drawing in software (no graphics card) -> lighter drawing level 1'); }
+    } catch (e) {}
+    markLaunch({ level: renderLevel });
+    log('drawing level', renderLevel);
+    if (watchdog) { try { watchdog.send('level:' + renderLevel); } catch (e) {} }
+    // 페이지가 스스로 단계를 낮추면 그 기록을 여기 로그에 남기고, 다음 실행에도 이어지게 저장합니다.
+    win.webContents.on('console-message', (e, level, message) => {
+      const msg = String(e && e.message !== undefined ? e.message : message);
+      const m = /^\[stardiary\] quality level (\d) \((.*)\)$/.exec(msg);
+      if (!m) return;
+      log('page: quality level', m[1], m[2]);
+      const lv = +m[1];
+      if (m[2] !== 'start' && lv > savedLevel()) saveLevel(lv, 'page measured ' + m[2]);
+    });
+  }
+  win.loadFile(path.join(__dirname, 'app', 'index.html'), renderLevel ? { query: { lite: String(renderLevel) } } : undefined);
   // 혹시 ready-to-show 가 오지 않아도 창은 3초 뒤에 반드시 보이게 합니다.
   const showT = setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) { log('ready-to-show late -> show anyway'); win.show(); } }, 3000);
   win.once('ready-to-show', () => {
     clearTimeout(showT); log('ready-to-show'); win.show();
     // 빌드 확인용: '응답 없음' 상황을 일부러 만들어 도우미가 고치는지 봅니다(가속이 켜져 있을 때만).
-    if (process.env.STARDIARY_TEST_FREEZE === '1' && !gpuOff) { log('test: freezing for 40s'); const t = Date.now() + 40000; while (Date.now() < t) {} }
+    if ((process.env.STARDIARY_TEST_FREEZE === '1' && !gpuOff) || (process.env.STARDIARY_TEST_FREEZE === 'always' && renderLevel < 2)) { log('test: freezing for 40s'); const t = Date.now() + 40000; while (Date.now() < t) {} }
   });
   watchHealth(win);
   win.webContents.once('did-finish-load', () => {
@@ -218,7 +264,7 @@ function watchHealth(w) {
   const recover = why => {
     log('problem:', why);
     if (w.isDestroyed()) return;
-    if (!healthy && restartWithoutGpu(why)) return;
+    if (!healthy && (restartWithoutGpu(why) || restartLighter(why))) return;
     if (tries >= 2) return;
     tries++; log('reload try', tries);
     setTimeout(() => { if (!w.isDestroyed()) wc.reloadIgnoringCache(); }, 300);
@@ -232,7 +278,7 @@ function watchHealth(w) {
     clearTimeout(hangT);
     hangT = setTimeout(() => {
       if (w.isDestroyed()) return;
-      if (!healthy && restartWithoutGpu('page unresponsive for 8s')) return;
+      if (!healthy && (restartWithoutGpu('page unresponsive for 8s') || restartLighter('page unresponsive for 8s'))) return;
       log('still unresponsive -> restart renderer'); try { wc.forcefullyCrashRenderer(); } catch (e) {} recover('hang');
     }, 8000);
   });
@@ -276,7 +322,7 @@ function watchdogMain() {
   const log = m => { try { fs.appendFileSync(cfg.logFile, new Date().toISOString() + ' [watchdog ' + process.pid + '] ' + m + '\n'); } catch (e) {} };
   let lastPong = Date.now(), lastTick = Date.now(), fired = false;
   log('started for ' + cfg.pid);
-  process.on('message', m => { if (m === 'pong') lastPong = Date.now(); if (m === 'stop') { log('stop: app is fine'); process.exit(0); } });
+  process.on('message', m => { if (m === 'pong') lastPong = Date.now(); if (typeof m === 'string' && m.startsWith('level:')) cfg.level = +m.slice(6) || 0; if (m === 'stop') { log('stop: app is fine'); process.exit(0); } });
   process.on('disconnect', () => { if (!fired) process.exit(0); }); // 멈춘 앱을 끄면 연결이 끊기는데, 그때는 새로 켜는 일을 마저 함
   setTimeout(() => { if (!fired) { log('stop: 2 minutes passed'); process.exit(0); } }, 120000);
   setInterval(() => {
@@ -287,8 +333,11 @@ function watchdogMain() {
     try { process.send('ping'); } catch (e) { process.exit(0); }
     if (!fired && now - lastPong > 15000) {
       fired = true;
-      log('app not responding for 15s -> turn off hardware acceleration and restart');
-      try { fs.writeFileSync(cfg.gpuFile, JSON.stringify({ why: 'window not responding (watchdog)', at: new Date().toISOString(), version: cfg.version })); } catch (e) {}
+      const next = Math.min(2, cfg.level + 1);
+      log('app not responding for 15s -> turn off hardware acceleration, lighter drawing (level ' + next + ') and restart');
+      const at = new Date().toISOString();
+      if (!cfg.gpuOff) { try { fs.writeFileSync(cfg.gpuFile, JSON.stringify({ why: 'window not responding (watchdog)', at, version: cfg.version })); } catch (e) {} }
+      try { fs.writeFileSync(cfg.levelFile, JSON.stringify({ level: next, why: 'window not responding (watchdog)', at, version: cfg.version })); } catch (e) {}
       // 메인만 끕니다(/T 로 '딸린 프로세스까지' 끄면 도우미 자신도 같이 꺼짐). 화면·그래픽 프로세스는 메인이 꺼지면 따라 꺼집니다.
       try { cp.execFileSync('taskkill', ['/PID', String(cfg.pid), '/F'], { windowsHide: true, stdio: 'ignore' }); } catch (e) { try { process.kill(cfg.pid); } catch (e2) {} }
       setTimeout(() => {
@@ -303,7 +352,7 @@ function watchdogMain() {
 function startWatchdog() {
   try {
     const { spawn } = require('child_process');
-    const cfg = { pid: process.pid, exe: process.execPath, args: process.argv.slice(1), gpuFile: dataPath('gpu-off.json'), logFile, version: app.getVersion() };
+    const cfg = { pid: process.pid, exe: process.execPath, args: process.argv.slice(1), gpuFile: dataPath('gpu-off.json'), levelFile: dataPath('render-mode.json'), level: renderLevel, gpuOff, logFile, version: app.getVersion() };
     watchdog = spawn(process.execPath, ['-e', '(' + watchdogMain.toString() + ')()'], {
       env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1', STARDIARY_WD: JSON.stringify(cfg) }),
       detached: true, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc']

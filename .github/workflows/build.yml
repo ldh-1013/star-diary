@@ -112,7 +112,7 @@ jobs:
           $log = Join-Path $dir 'logs\main.log'
           $app = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'StarDiary.exe' | Select-Object -First 1).FullName
           $bad = @()
-          function Reset { Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2; Remove-Item (Join-Path $dir 'gpu-off.json'), (Join-Path $dir 'last-launch.json') -ErrorAction SilentlyContinue }
+          function Reset { Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2; Remove-Item (Join-Path $dir 'gpu-off.json'), (Join-Path $dir 'last-launch.json'), (Join-Path $dir 'render-mode.json') -ErrorAction SilentlyContinue }
           function Run-Case($name, $wait, [scriptblock]$prep, [string[]]$must) {
             Reset
             & $prep
@@ -129,10 +129,14 @@ jobs:
           Run-Case 'freeze' 75 { $env:STARDIARY_TEST_FREEZE = '1' } @('test: freezing', 'watchdog.*not responding', 'restarted app', 'hardware acceleration: off', ' healthy$')
           $env:STARDIARY_TEST_FREEZE = $null
           # 나) 지난번 실행이 멈춘 채 강제로 닫힘 -> 이번에는 처음부터 가속 없이
-          Run-Case 'last launch froze' 25 { New-Item -ItemType Directory -Force $dir | Out-Null; '{"gpu":true,"healthy":false,"clean":false}' | Set-Content (Join-Path $dir 'last-launch.json') } @('last launch froze', 'hardware acceleration: off', ' healthy$')
+          Run-Case 'last launch froze' 25 { New-Item -ItemType Directory -Force $dir | Out-Null; '{"gpu":true,"healthy":false,"clean":false}' | Set-Content (Join-Path $dir 'last-launch.json') } @('last launch froze', 'hardware acceleration: off', 'drawing level [12]', ' healthy$')
           # 다) 화면이 하얗게 비어 있음 -> 가속을 끄고 다시 켬
           Run-Case 'blank screen' 40 { $env:STARDIARY_TEST_BLANK = '1' } @('blank white screen', 'restart without it', 'hardware acceleration: off')
           $env:STARDIARY_TEST_BLANK = $null
+          # 라) 가속이 이미 꺼진(=CPU로만 그리는) 상태에서도 멈춤 -> 도우미가 그리기를 가장 가볍게(2단계) 바꿔 다시 켜야 함
+          Run-Case 'freeze without graphics card' 75 { New-Item -ItemType Directory -Force $dir | Out-Null; '{"why":"test"}' | Set-Content (Join-Path $dir 'gpu-off.json'); $env:STARDIARY_TEST_FREEZE = 'always' } @('hardware acceleration: off', 'test: freezing', 'watchdog.*lighter drawing \(level 2\)', 'restarted app', 'drawing level 2', 'page: quality level 2 start', ' healthy$')
+          $env:STARDIARY_TEST_FREEZE = $null
+          if (Test-Path (Join-Path $dir 'render-mode.json')) { "render-mode.json: $(Get-Content (Join-Path $dir 'render-mode.json'))" }
           Reset
           if ($bad.Count) { throw "self-recovery failed: $($bad -join ', ')" }
 
