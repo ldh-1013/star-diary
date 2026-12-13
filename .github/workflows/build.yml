@@ -5,7 +5,7 @@ name: build-windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'diag/**']
   workflow_dispatch:
 
 permissions:
@@ -68,6 +68,36 @@ jobs:
           if (-not $run) { throw 'installed app did not start' }
           "installed app running: $($run.Count) process(es)"
           $run | Stop-Process -Force
+
+      - name: 확인 3 - 사용자처럼 켰을 때 화면이 실제로 그려지는지 (설치 마침 직후 / 시작 메뉴 / exe 직접)
+        shell: pwsh
+        run: |
+          # 앱은 켜질 때마다 %APPDATA%\별이 되는 일기\logs\main.log 에 기록을 남기고,
+          # 페이지가 뜬 5초 뒤 창 가운데 밝기(0~255)를 적습니다. 밤하늘은 어두우니 하얀 화면이면 200을 넘습니다.
+          $log = Join-Path $env:APPDATA '별이 되는 일기\logs\main.log'
+          $setup = (Get-ChildItem dist -Filter 'StarDiary-Setup-*.exe' | Select-Object -First 1).FullName
+          $app = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'StarDiary.exe' | Select-Object -First 1).FullName
+          $menu = (Get-ChildItem ([Environment]::GetFolderPath('Programs')) -Recurse -Filter '*.lnk' | Where-Object { $_.Name -like '*별*' } | Select-Object -First 1).FullName
+          $bad = @()
+          function Try-Launch($name, [scriptblock]$start) {
+            Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 2
+            $before = if (Test-Path $log) { (Get-Content $log).Count } else { 0 }
+            & $start
+            Start-Sleep -Seconds 25
+            $lines = if (Test-Path $log) { Get-Content $log | Select-Object -Skip $before } else { @() }
+            "----- $name -----"
+            $lines
+            $b = $lines | Select-String 'screen brightness (\d+)' | Select-Object -Last 1
+            $ok = ($lines -match 'page loaded') -and $b -and ([int]$b.Matches[0].Groups[1].Value -lt 200)
+            "=> $name : $(if ($ok) {'OK'} else {'PROBLEM'})"
+            if (-not $ok) { $script:bad += $name }
+          }
+          Try-Launch 'installer finish page (/S --force-run)' { Start-Process -FilePath $setup -ArgumentList '/S','--force-run' -Wait }
+          Try-Launch 'start menu shortcut' { Start-Process -FilePath $menu }
+          Try-Launch 'installed exe' { Start-Process -FilePath $app }
+          Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($bad.Count) { throw "window did not render: $($bad -join ', ')" }
 
       - uses: actions/upload-artifact@v4
         with:

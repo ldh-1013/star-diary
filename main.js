@@ -14,6 +14,10 @@
      앱이 켜지거나(이미 켜져 있으면 그 창이) 파일을 읽어 페이지의 window.__openJar 로 넘깁니다.
      페이지에서 '별 담기'를 누르면 저장 창이 '문서' 폴더에서 열립니다.
 
+  7. 기록과 자가 복구: 켜질 때마다 무슨 일이 있었는지 %APPDATA%\별이 되는 일기\logs\main.log 에
+     짧게 남깁니다(일기 내용은 적지 않음). 화면이 하얗게 남거나, 페이지가 멈추거나 꺼지면
+     자동으로 다시 불러옵니다(최대 2번).
+
   --smoke-test <폴더> 로 실행하면(빌드 확인용) 임시 저장소에서 일기를 하나 써 보고,
   별병에 담아 저장하고, 별 12개가 든 별병을 열어 풀어놓은 뒤 화면을 PNG 로 찍고
   결과를 result.json 에 적고 스스로 꺼집니다. 평소 사용에는 쓰이지 않습니다.
@@ -29,10 +33,31 @@ if (smokeDir) {
   app.setPath('userData', path.join(smokeDir, 'data')); // 확인용 일기는 실제 일기와 섞이지 않게 따로 저장
 }
 
-// 한 번에 하나만 실행
-if (!smokeDir && !app.requestSingleInstanceLock()) { app.quit(); }
+log('start', 'v' + app.getVersion(), 'electron ' + process.versions.electron, 'args:', JSON.stringify(process.argv.slice(1).map(a => /\.stars$/i.test(a) ? '<jar file>' : a)));
+
+// 한 번에 하나만 실행. 이미 켜져 있으면 그 창을 앞으로 가져오게 하고 이쪽은 바로 끝냅니다.
+if (!smokeDir && !app.requestSingleInstanceLock()) { log('another instance is running -> quit'); app.quit(); }
 
 let win = null, pageReady = false, pendingJar = null;
+
+/* ── 기록(log) ──────────────────────────────────────────
+   문제가 생겼을 때 원인을 알 수 있도록 '언제 무엇이 일어났는지'만 한 줄씩 적습니다.
+   파일이 너무 커지지 않게 뒤쪽 400줄만 남깁니다. 기록이 실패해도 앱은 그대로 동작합니다. */
+let logFile = null;
+function log(...parts) {
+  try {
+    if (!logFile) {
+      const dir = path.join(app.getPath('userData'), 'logs');
+      fs.mkdirSync(dir, { recursive: true });
+      logFile = path.join(dir, 'main.log');
+      if (fs.existsSync(logFile)) {
+        const lines = fs.readFileSync(logFile, 'utf8').split('\n');
+        if (lines.length > 400) fs.writeFileSync(logFile, lines.slice(-300).join('\n'));
+      }
+    }
+    fs.appendFileSync(logFile, new Date().toISOString() + ' [' + process.pid + '] ' + parts.join(' ') + '\n');
+  } catch (e) {}
+}
 
 // 실행 인자 중에서 존재하는 .stars 파일 경로를 찾습니다(파일을 두 번 눌러 켜면 인자로 들어옴).
 function jarArg(argv) {
@@ -73,9 +98,12 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  // 혹시 ready-to-show 가 오지 않아도 창은 3초 뒤에 반드시 보이게 합니다.
+  const showT = setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) { log('ready-to-show late -> show anyway'); win.show(); } }, 3000);
+  win.once('ready-to-show', () => { clearTimeout(showT); log('ready-to-show'); win.show(); });
+  watchHealth(win);
   win.webContents.once('did-finish-load', () => {
-    pageReady = true;
+    pageReady = true; log('page loaded');
     if (pendingJar) { const p = pendingJar; pendingJar = null; setTimeout(() => openJarFile(p), 1200); }
   });
 
@@ -93,6 +121,7 @@ function createWindow() {
 
 // 이미 켜져 있을 때 또 실행하면(바로가기나 별병 파일을 두 번 누름) 기존 창을 앞으로 가져오고 별병을 엽니다.
 app.on('second-instance', (e, argv) => {
+  log('second-instance');
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
   openJarFile(jarArg(argv));
 });
@@ -113,6 +142,44 @@ app.whenReady().then(() => {
   if (!smokeDir) openJarFile(jarArg(process.argv));
 });
 app.on('window-all-closed', () => app.quit());
+
+/* ── 자가 복구 ──────────────────────────────────────────
+   1) 페이지(렌더러)가 꺼지거나, 불러오기에 실패하면 다시 불러옵니다.
+   2) 10초 넘게 응답이 없으면 렌더러를 새로 띄워 다시 불러옵니다.
+   3) 다 불러온 뒤에도 화면이 하얗게 비어 있으면(밤하늘은 거의 검정이라 하얄 수 없음) 다시 불러옵니다.
+   같은 실행 안에서 최대 2번까지만 시도해서 무한 반복을 막습니다. */
+function watchHealth(w) {
+  const wc = w.webContents;
+  let tries = 0, hangT = null;
+  const recover = why => {
+    log('problem:', why);
+    if (w.isDestroyed() || tries >= 2) return;
+    tries++; log('reload try', tries);
+    setTimeout(() => { if (!w.isDestroyed()) wc.reloadIgnoringCache(); }, 300);
+  };
+  wc.on('render-process-gone', (e, d) => recover('renderer gone ' + (d && d.reason)));
+  wc.on('did-fail-load', (e, code, desc, url, isMain) => { if (isMain) recover('load failed ' + code + ' ' + desc); });
+  w.on('unresponsive', () => {
+    log('unresponsive');
+    clearTimeout(hangT);
+    hangT = setTimeout(() => { if (!w.isDestroyed()) { log('still unresponsive -> restart renderer'); try { wc.forcefullyCrashRenderer(); } catch (e) {} recover('hang'); } }, 10000);
+  });
+  w.on('responsive', () => { clearTimeout(hangT); log('responsive again'); });
+  app.on('child-process-gone', (e, d) => log('child process gone:', d && d.type, d && d.reason));
+  // 화면 밝기 검사: 페이지가 뜨고 5초 뒤, 창 가운데를 작게 찍어 평균 밝기를 봅니다.
+  wc.on('did-finish-load', () => setTimeout(async () => {
+    if (w.isDestroyed() || !w.isVisible()) return;
+    try {
+      const [cw, ch] = w.getContentSize();
+      const img = await wc.capturePage({ x: Math.round(cw * .2), y: Math.round(ch * .25), width: Math.round(cw * .6), height: Math.round(ch * .5) });
+      const bmp = img.resize({ width: 32 }).toBitmap(); // BGRA 바이트
+      let sum = 0; for (let i = 0; i < bmp.length; i += 4) sum += (bmp[i] + bmp[i + 1] + bmp[i + 2]) / 3;
+      const bright = Math.round(sum / Math.max(1, bmp.length / 4));
+      log('screen brightness', bright);
+      if (bright > 200) recover('blank white screen');
+    } catch (e) { log('brightness check failed', String(e && e.message || e)); }
+  }, 5000));
+}
 
 /* ── 빌드 확인용 자동 점검 ─────────────────────────────── */
 function runSmokeTest(w) {
