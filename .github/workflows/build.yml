@@ -89,7 +89,7 @@ jobs:
             "----- $name -----"
             $lines
             $b = $lines | Select-String 'screen brightness (\d+)' | Select-Object -Last 1
-            $ok = ($lines -match 'page loaded') -and $b -and ([int]$b.Matches[0].Groups[1].Value -lt 200)
+            $ok = ($lines -match 'page loaded') -and ($lines -match ' healthy$') -and $b -and ([int]$b.Matches[0].Groups[1].Value -lt 200)
             "=> $name : $(if ($ok) {'OK'} else {'PROBLEM'})"
             if (-not $ok) { $script:bad += $name }
           }
@@ -98,6 +98,37 @@ jobs:
           Try-Launch 'installed exe' { Start-Process -FilePath $app }
           Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($bad.Count) { throw "window did not render: $($bad -join ', ')" }
+
+      - name: 확인 4 - 그래픽 가속 문제를 일부러 만들어서 앱이 스스로 가속을 끄고 다시 켜지는지
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:APPDATA '별이 되는 일기'
+          $log = Join-Path $dir 'logs\main.log'
+          $app = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'StarDiary.exe' | Select-Object -First 1).FullName
+          $bad = @()
+          function Reset { Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2; Remove-Item (Join-Path $dir 'gpu-off.json'), (Join-Path $dir 'last-launch.json') -ErrorAction SilentlyContinue }
+          function Run-Case($name, $wait, [scriptblock]$prep, [string[]]$must) {
+            Reset
+            & $prep
+            $before = if (Test-Path $log) { (Get-Content $log).Count } else { 0 }
+            Start-Process -FilePath $app
+            Start-Sleep -Seconds $wait
+            $lines = Get-Content $log | Select-Object -Skip $before
+            "----- $name -----"; $lines
+            $miss = $must | Where-Object { -not ($lines -match $_) }
+            if (Test-Path (Join-Path $dir 'gpu-off.json')) { "gpu-off.json: $(Get-Content (Join-Path $dir 'gpu-off.json'))" } else { $miss += 'gpu-off.json' }
+            if ($miss) { "=> $name : MISSING $($miss -join ' | ')"; $script:bad += $name } else { "=> $name : OK" }
+          }
+          # 가) 창 전체가 '응답 없음'으로 40초 멈춤 -> 도우미가 15초 뒤 끄고 가속 없이 다시 켜야 함
+          Run-Case 'freeze' 75 { $env:STARDIARY_TEST_FREEZE = '1' } @('test: freezing', 'watchdog.*not responding', 'restarted app', 'hardware acceleration: off', ' healthy$')
+          $env:STARDIARY_TEST_FREEZE = $null
+          # 나) 지난번 실행이 멈춘 채 강제로 닫힘 -> 이번에는 처음부터 가속 없이
+          Run-Case 'last launch froze' 25 { New-Item -ItemType Directory -Force $dir | Out-Null; '{"gpu":true,"healthy":false,"clean":false}' | Set-Content (Join-Path $dir 'last-launch.json') } @('last launch froze', 'hardware acceleration: off', ' healthy$')
+          # 다) 화면이 하얗게 비어 있음 -> 가속을 끄고 다시 켬
+          Run-Case 'blank screen' 40 { $env:STARDIARY_TEST_BLANK = '1' } @('blank white screen', 'restart without it', 'hardware acceleration: off')
+          $env:STARDIARY_TEST_BLANK = $null
+          Reset
+          if ($bad.Count) { throw "self-recovery failed: $($bad -join ', ')" }
 
       - uses: actions/upload-artifact@v4
         with:
