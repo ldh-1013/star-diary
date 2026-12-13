@@ -5,7 +5,7 @@ name: build-windows
 
 on:
   push:
-    branches: [main, 'diag/**']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
