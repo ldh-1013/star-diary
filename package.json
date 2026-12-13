@@ -1,7 +1,7 @@
 {
   "name": "star-diary",
   "productName": "별이 되는 일기",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "description": "일기를 쓰면 밤하늘의 별이 되는 데스크톱 일기장",
   "main": "main.js",
   "author": "마스터리",
@@ -21,6 +21,7 @@
     "copyright": "© 2026 마스터리",
     "files": [
       "main.js",
+      "preload.js",
       "app/**/*",
       "build/icon.png"
     ],

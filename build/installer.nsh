@@ -275,3 +275,12 @@
     ${EndIf}
   FunctionEnd
 !macroend
+
+; ── 제거할 때: '컴퓨터 켤 때 같이 켜기'로 등록한 시작 항목도 같이 지웁니다 ──
+; (새 버전으로 덮어 까는 중에는 지우지 않아요. 켜 둔 설정이 그대로 이어지게)
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "StarDiary"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "StarDiary"
+  ${endIf}
+!macroend
