@@ -140,6 +140,33 @@ jobs:
           Reset
           if ($bad.Count) { throw "self-recovery failed: $($bad -join ', ')" }
 
+      - name: 확인 5 - Windows 앱 목록에 등록되는지, 거기서 지우면 깨끗이 지워지고 일기는 남는지
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $root = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          function Find-Entry { Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -eq '별이 되는 일기' } | Select-Object -First 1 }
+          $entry = Find-Entry
+          if (-not $entry) { throw '앱 목록(Uninstall 레지스트리)에 등록되지 않았어요' }
+          "앱 목록 이름: $($entry.DisplayName) / 버전: $($entry.DisplayVersion) / 아이콘: $($entry.DisplayIcon)"
+          if ($entry.DisplayVersion -ne $version) { throw "앱 목록의 버전이 $version 이 아니에요" }
+          $data = Join-Path $env:APPDATA '별이 되는 일기'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          'keep me' | Set-Content (Join-Path $data 'ci-keep.txt')
+          Get-Process -Name 'StarDiary' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          $uninstaller = ($entry.UninstallString -split '"')[1]
+          $installDir = Split-Path $uninstaller -Parent
+          "제거 프로그램: $uninstaller"
+          Start-Process -FilePath $uninstaller -ArgumentList '/currentuser','/S' -Wait
+          for ($i = 0; $i -lt 30 -and (Find-Entry); $i++) { Start-Sleep -Seconds 2 }
+          if (Find-Entry) { throw '지웠는데 앱 목록에서 사라지지 않았어요' }
+          for ($i = 0; $i -lt 15 -and (Test-Path (Join-Path $installDir 'StarDiary.exe')); $i++) { Start-Sleep -Seconds 2 }
+          if (Test-Path (Join-Path $installDir 'StarDiary.exe')) { throw '지웠는데 앱 파일이 남아 있어요' }
+          if (-not (Test-Path (Join-Path $data 'ci-keep.txt'))) { throw '앱을 지울 때 일기 폴더까지 지워졌어요' }
+          '앱 목록에서 사라짐, 앱 파일 지워짐, 일기 폴더는 남음 => OK'
+
       - uses: actions/upload-artifact@v4
         with:
           name: StarDiary-setup
