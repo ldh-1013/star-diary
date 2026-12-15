@@ -30,14 +30,25 @@ jobs:
       - name: 설치 파일 만들기 (설치용 exe + 확인용 폴더판)
         run: npx electron-builder --win nsis dir --x64 --publish never
 
-      - name: 확인 1 - 앱을 켜서 일기 쓰기, 별병 담기, 별병 풀어놓기까지 해 보고 화면 찍기
-        timeout-minutes: 6
+      - name: 확인 1 - 앱을 켜서 일기 쓰기, 별병 담기, 별병 풀어놓기, 업데이트 받기까지 해 보고 화면 찍기
+        timeout-minutes: 8
         shell: pwsh
         run: |
           $exe = Join-Path $PWD 'dist\win-unpacked\StarDiary.exe'
           $out = Join-Path $PWD 'smoke'
+          if (-not (Test-Path 'dist\latest.yml')) { throw 'dist\latest.yml 이 없어요 (업데이트 정보 파일)' }
+          Get-Content 'dist\latest.yml'
+          # 가짜 업데이트 서버: dist 의 설치 파일을 '9.9.9 버전'인 것처럼 내줍니다. 앱이 찾고 받고 확인하는지 봅니다.
+          $feed = Start-Process -FilePath node -ArgumentList 'tools/update-feed.js', 'dist', '18765' -PassThru -RedirectStandardOutput 'feed.log' -NoNewWindow
+          Start-Sleep -Seconds 2
+          $env:STARDIARY_UPDATE_FEED = 'http://127.0.0.1:18765/'
           $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test', "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(190000)) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
+          $done = $p.WaitForExit(260000)
+          $env:STARDIARY_UPDATE_FEED = $null
+          Stop-Process -Id $feed.Id -Force -ErrorAction SilentlyContinue
+          '----- update feed -----'; Get-Content 'feed.log' -ErrorAction SilentlyContinue | Select-Object -First 20
+          '----- app log -----'; Get-Content (Join-Path $out 'data\logs\main.log') -ErrorAction SilentlyContinue | Select-String 'update' | Select-Object -Last 30
+          if (-not $done) { Stop-Process -Id $p.Id -Force; throw 'smoke test timed out' }
           Get-Content (Join-Path $out 'result.json')
           $r = Get-Content (Join-Path $out 'result.json') | ConvertFrom-Json
           if (-not $r.ok) { throw 'smoke test failed' }
@@ -137,6 +148,18 @@ jobs:
           Run-Case 'freeze without graphics card' 75 { New-Item -ItemType Directory -Force $dir | Out-Null; '{"why":"test"}' | Set-Content (Join-Path $dir 'gpu-off.json'); $env:STARDIARY_TEST_FREEZE = 'always' } @('hardware acceleration: off', 'test: freezing', 'watchdog.*lighter drawing \(level 2\)', 'restarted app', 'drawing level 2', 'page: quality level 2 start', ' healthy$')
           $env:STARDIARY_TEST_FREEZE = $null
           if (Test-Path (Join-Path $dir 'render-mode.json')) { "render-mode.json: $(Get-Content (Join-Path $dir 'render-mode.json'))" }
+          # 마) 예전 버전이 가속을 꺼 둔 컴퓨터 -> 새 버전은 한 번 다시 그래픽 카드로 켜 봐야 함
+          Reset
+          '{"why":"old freeze","version":"0.0.1"}' | Set-Content (Join-Path $dir 'gpu-off.json')
+          '{"level":2,"why":"old freeze","version":"0.0.1"}' | Set-Content (Join-Path $dir 'render-mode.json')
+          $before = if (Test-Path $log) { (Get-Content $log).Count } else { 0 }
+          Start-Process -FilePath $app
+          Start-Sleep -Seconds 25
+          $lines = Get-Content $log | Select-Object -Skip $before
+          '----- new version retries graphics card -----'; $lines
+          $miss = @('try the graphics card again', 'hardware acceleration: on', 'drawing level [01]$', ' healthy$') | Where-Object { -not ($lines -match $_) }
+          if (Test-Path (Join-Path $dir 'gpu-off.json')) { $miss += 'gpu-off.json should be gone' }
+          if ($miss) { "=> retry : MISSING $($miss -join ' | ')"; $bad += 'retry graphics card' } else { '=> retry : OK' }
           Reset
           if ($bad.Count) { throw "self-recovery failed: $($bad -join ', ')" }
 
@@ -176,7 +199,9 @@ jobs:
         if: always()
         with:
           name: smoke-screens
-          path: smoke/*.png
+          path: |
+            smoke/*.png
+            smoke/result.json
 
       - name: 새 버전이면 릴리스에 exe 올리기
         if: github.ref == 'refs/heads/main'
@@ -188,5 +213,9 @@ jobs:
           gh release view $ver *> $null
           if ($LASTEXITCODE -eq 0) { "release $ver already exists, skipping"; exit 0 }
           $exe = (Get-ChildItem dist -Filter 'StarDiary-Setup-*.exe' | Select-Object -First 1).FullName
+          # 설치된 앱의 '업데이트' 버튼은 릴리스의 latest.yml 을 보고 새 버전을 찾고, exe 와 blockmap 을 받아 갑니다.
+          $yml = (Resolve-Path 'dist\latest.yml').Path
+          $map = "$exe.blockmap"
+          $files = @($exe, $yml); if (Test-Path $map) { $files += $map }
           # --target 으로 지금 커밋에 태그를 붙이며 릴리스를 만듭니다.
-          gh release create $ver $exe --target $env:GITHUB_SHA --title "별이 되는 일기 $ver" --notes-file RELEASE_NOTES.md
+          gh release create $ver @files --target $env:GITHUB_SHA --title "별이 되는 일기 $ver" --notes-file RELEASE_NOTES.md

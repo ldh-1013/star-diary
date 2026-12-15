@@ -1,7 +1,7 @@
 {
   "name": "star-diary",
   "productName": "별이 되는 일기",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "일기를 쓰면 밤하늘의 별이 되는 데스크톱 일기장",
   "main": "main.js",
   "author": "마스터리",
@@ -29,6 +29,14 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ldh-1013",
+        "repo": "star-diary",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "icon": "build/icon.ico",
       "target": [
@@ -70,5 +78,8 @@
         "role": "Viewer"
       }
     ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

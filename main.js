@@ -31,6 +31,17 @@
      - 자동 별병 백업: 페이지가 일주일에 한 번 별병을 만들어 넘기면 문서\별이 되는 일기\자동 별병 폴더에
        '별병-날짜.stars' 로 저장하고, 가장 최근 8개만 남깁니다.
 
+  9. 버튼 하나로 업데이트, 부드러운 화면(1.2.1)
+     - 업데이트: GitHub 릴리스(ldh-1013/star-diary)에 올라온 latest.yml 을 보고 새 버전이 있는지 확인합니다.
+       켜진 뒤 20초, 그 뒤로는 6시간마다 조용히 확인하고, 페이지의 설정 창에서 직접 확인할 수도 있습니다.
+       '업데이트'를 누르면 새 설치 파일을 받아(받는 동안 몇 %인지 페이지에 알려 줌) 내용이 맞는지 확인한 뒤,
+       앱을 닫고 화면 없이 설치하고 다시 켭니다. 일기는 %APPDATA% 에 있어 그대로 남습니다.
+       저장소가 공개(public)여야 설치된 앱이 로그인 없이 새 버전을 찾을 수 있습니다.
+     - 그래픽 카드 다시 써 보기: 예전 버전에서 멈춘 적이 있어 그래픽 가속을 꺼 둔 컴퓨터도,
+       새 버전이 처음 켜질 때 한 번은 다시 가속을 켜 봅니다(그 사이 원인이 고쳐졌을 수 있어서).
+       또 멈추면 지금처럼 안전장치가 다시 끕니다. 설정 창의 '그래픽 카드로 다시 그리기'로 직접 해 볼 수도 있습니다.
+       직접 만든 disable-gpu 파일이 있으면 다시 켜 보지 않습니다.
+
   --smoke-test <폴더> 로 실행하면(빌드 확인용) 임시 저장소에서 일기를 하나 써 보고,
   별병에 담아 저장하고, 별 12개가 든 별병을 열어 풀어놓은 뒤 화면을 PNG 로 찍고
   결과를 result.json 에 적고 스스로 꺼집니다. 평소 사용에는 쓰이지 않습니다.
@@ -85,7 +96,7 @@ const savedLevel = () => { const o = readJson(dataPath('render-mode.json')); ret
 function saveLevel(level, why) {
   level = Math.max(0, Math.min(2, level));
   writeJson(dataPath('render-mode.json'), { level, why, at: new Date().toISOString(), version: app.getVersion() });
-  log('drawing will be lighter from now on: level', level, '(' + why + ')');
+  log('drawing level from now on:', level, '(' + why + ')');
   return level;
 }
 function turnGpuOff(why) {
@@ -149,6 +160,15 @@ if (!gotLock) { log('another instance is running -> quit'); app.quit(); }
 let win = null, pageReady = false, pendingJar = null;
 
 if (!smokeDir && gotLock) {
+  // 새 버전이 처음 켜질 때: 예전 버전이 남긴 '가속 끄기'와 '가볍게 그리기' 기록을 지우고 한 번 더 그래픽 카드로 해 봅니다.
+  // (기록 안의 version 이 지금 버전과 다를 때만. version 이 없는 기록이나 직접 만든 disable-gpu 파일은 그대로 둡니다.)
+  const manualOff = process.env.STARDIARY_DISABLE_GPU === '1' || fs.existsSync(dataPath('disable-gpu')) || fs.existsSync(dataPath('disable-gpu.txt'));
+  for (const name of ['gpu-off.json', 'render-mode.json']) {
+    const o = readJson(dataPath(name));
+    if (!manualOff && o && typeof o.version === 'string' && o.version !== app.getVersion()) {
+      try { fs.unlinkSync(dataPath(name)); log('new version: try the graphics card again (' + name + ' was from v' + o.version + ')'); } catch (e) {}
+    }
+  }
   const why = process.env.STARDIARY_DISABLE_GPU === '1' ? 'env switch'
     : (fs.existsSync(dataPath('disable-gpu')) || fs.existsSync(dataPath('disable-gpu.txt'))) ? 'disable-gpu file'
     : fs.existsSync(dataPath('gpu-off.json')) ? 'earlier problem: ' + ((readJson(dataPath('gpu-off.json')) || {}).why || '?')
@@ -229,7 +249,12 @@ function createWindow() {
       if (!m) return;
       log('page: quality level', m[1], m[2]);
       const lv = +m[1];
-      if (m[2] !== 'start' && lv > savedLevel()) saveLevel(lv, 'page measured ' + m[2]);
+      // 느려서 낮춘 단계(slow frames)는 다음 실행에도 이어지게 저장하고,
+      // 충분히 빨라서 다시 올린 단계(fast frames)도 저장해서, 다음에는 처음부터 부드럽게 시작합니다.
+      if (m[2] !== 'start' && (lv > savedLevel() || /^fast frames/.test(m[2]))) {
+        renderLevel = saveLevel(lv, 'page measured ' + m[2]);
+        if (watchdog) { try { watchdog.send('level:' + renderLevel); } catch (err) {} }
+      }
     });
   }
   win.loadFile(path.join(__dirname, 'app', 'index.html'), renderLevel ? { query: { lite: String(renderLevel) } } : undefined);
@@ -385,6 +410,77 @@ ipcMain.handle('backup:open', async e => {
   try { const d = backupDir(); fs.mkdirSync(d, { recursive: true }); return !(await shell.openPath(d)); } catch (err) { return false; }
 });
 
+/* ── 화면(그래픽 카드) 상태를 페이지에 알려 주고, 다시 켜 보기 ── */
+ipcMain.handle('gfx:get', e => fromPage(e) ? { gpu: !gpuOff, level: renderLevel, canRetry: gpuOff && !smokeDir && !(process.env.STARDIARY_DISABLE_GPU === '1' || fs.existsSync(dataPath('disable-gpu')) || fs.existsSync(dataPath('disable-gpu.txt'))) } : null);
+ipcMain.handle('gfx:retry', e => {
+  if (!fromPage(e) || !gpuOff || smokeDir) return false;
+  log('user asked: try the graphics card again');
+  for (const name of ['gpu-off.json', 'render-mode.json']) { try { fs.unlinkSync(dataPath(name)); } catch (err) {} }
+  markLaunch({ clean: true });
+  if (watchdog) { try { watchdog.send('stop'); } catch (err) {} }
+  quitting = true;
+  app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--hidden') });
+  app.exit(0);
+  return true;
+});
+
+/* ── 업데이트(electron-updater) ─────────────────────────────
+   상태를 하나로 모아 두고 바뀔 때마다 페이지에 보냅니다:
+     idle(아직 확인 안 함) → checking → latest(최신) 또는 available(새 버전 있음)
+     → (사용자가 누르면) downloading(percent) → ready(다 받음) → 앱을 닫고 설치한 뒤 다시 켬
+     문제가 생기면 error. 다시 누르면 처음부터 다시 확인합니다.
+   새 버전을 알아서 받지는 않습니다(autoDownload=false). 사용자가 버튼을 눌렀을 때만 받습니다. */
+let updater = null, upd = { state: 'idle', version: '', percent: 0, current: app.getVersion() }, updByUser = false;
+function setUpd(patch) {
+  upd = Object.assign({}, upd, patch, { current: app.getVersion() });
+  if (win && !win.isDestroyed() && pageReady) { try { win.webContents.send('update', Object.assign({ byUser: updByUser }, upd)); } catch (e) {} }
+}
+function getUpdater() {
+  if (updater) return updater;
+  if (!app.isPackaged) return null; // 개발 중(npm start)에는 설치 파일이 없으니 업데이트하지 않음
+  try {
+    updater = require('electron-updater').autoUpdater;
+    updater.autoDownload = false;
+    updater.autoInstallOnAppQuit = false;
+    updater.allowDowngrade = false;
+    updater.logger = { info: m => log('updater:', String(m).slice(0, 300)), warn: m => log('updater warn:', String(m).slice(0, 300)), error: m => log('updater error:', String(m).slice(0, 300)), debug: () => {} };
+    if (smokeDir && process.env.STARDIARY_UPDATE_FEED) updater.setFeedURL({ provider: 'generic', url: process.env.STARDIARY_UPDATE_FEED });
+    updater.on('checking-for-update', () => setUpd({ state: 'checking' }));
+    updater.on('update-available', info => setUpd({ state: 'available', version: String(info && info.version || ''), percent: 0 }));
+    updater.on('update-not-available', () => setUpd({ state: 'latest', version: '' }));
+    updater.on('download-progress', p => setUpd({ state: 'downloading', percent: Math.max(0, Math.min(100, Math.floor(p && p.percent || 0))) }));
+    updater.on('update-downloaded', info => {
+      setUpd({ state: 'ready', version: String(info && info.version || upd.version), percent: 100 });
+      log('update downloaded:', upd.version);
+      if (smokeDir) return; // 빌드 확인에서는 받기까지만 보고 설치하지 않음
+      // 페이지가 '다시 켜는 중'을 잠깐 보여 준 뒤, 앱을 닫고 화면 없이 설치하고 다시 켭니다.
+      setTimeout(() => {
+        quitting = true; markLaunch({ clean: true });
+        if (watchdog) { try { watchdog.send('stop'); } catch (e) {} }
+        try { updater.quitAndInstall(true, true); } catch (e) { log('install failed', String(e && e.message || e)); setUpd({ state: 'error' }); }
+      }, 1500);
+    });
+    updater.on('error', err => { log('update error', String(err && err.message || err).slice(0, 300)); setUpd({ state: 'error' }); });
+    return updater;
+  } catch (e) { log('updater could not start', String(e && e.message || e)); return null; }
+}
+function checkUpdate(byUser) {
+  const u = getUpdater();
+  if (!u) { if (byUser) setUpd({ state: 'error' }); return; }
+  if (upd.state === 'checking' || upd.state === 'downloading' || upd.state === 'ready') return;
+  updByUser = !!byUser;
+  u.checkForUpdates().catch(err => { log('update check failed', String(err && err.message || err).slice(0, 300)); setUpd({ state: 'error' }); });
+}
+ipcMain.handle('update:get', e => fromPage(e) ? upd : null);
+ipcMain.handle('update:check', e => { if (fromPage(e)) checkUpdate(true); return true; });
+ipcMain.handle('update:download', e => {
+  if (!fromPage(e) || upd.state !== 'available' || !updater) return false;
+  updByUser = true;
+  setUpd({ state: 'downloading', percent: 0 });
+  updater.downloadUpdate().catch(err => { log('update download failed', String(err && err.message || err).slice(0, 300)); setUpd({ state: 'error' }); });
+  return true;
+});
+
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   try { log('gpu status', JSON.stringify(app.getGPUFeatureStatus())); } catch (e) {}
@@ -412,6 +508,8 @@ app.whenReady().then(() => {
   setInterval(checkRemind, 30000);
   createWindow();
   if (!smokeDir) openJarFile(jarArg(process.argv));
+  // 켜진 뒤 20초에 한 번, 그 뒤로는 6시간마다 새 버전이 있는지 조용히 확인합니다.
+  if (!smokeDir) { setTimeout(() => checkUpdate(false), 20000); setInterval(() => checkUpdate(false), 6 * 3600 * 1000); }
 });
 // 창이 모두 닫히면 끕니다. (작업 표시줄 아이콘이 켜져 있으면 창은 닫히지 않고 숨기만 하므로 여기 오지 않음)
 app.on('window-all-closed', () => { if (!tray || quitting || smokeDir) app.quit(); });
@@ -553,12 +651,17 @@ function runSmokeTest(w) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = async name => { const img = await wc.capturePage(); fs.writeFileSync(path.join(smokeDir, name), img.toPNG()); };
   const finish = (result) => { fs.writeFileSync(path.join(smokeDir, 'result.json'), JSON.stringify(result, null, 2)); app.exit(result.ok ? 0 : 1); };
-  setTimeout(() => finish({ ok: false, reason: 'timeout', errors }), 140000);
+  setTimeout(() => finish({ ok: false, reason: 'timeout', errors }), 200000);
   wc.once('did-finish-load', async () => {
     try {
       await wait(3000); await shot('1-sky.png');
       await wc.executeJavaScript(`document.querySelector('#writeBtn').click()`);
       await wait(1500); await shot('2-compose.png');
+      // 1.2.1: 일기 쓰기 화면에서 하늘 전체를 CSS로 줄이지 않는지(줄이면 모서리에 검은 테두리가 보였음).
+      //        멀리 있는 하늘은 화면을 꽉 채운 채 그대로 두고, 캔버스 안에서 가까운 별만 살짝 물러납니다.
+      const recede = await wc.executeJavaScript(`(() => { const c = document.querySelector('#sky'); const r = c.getBoundingClientRect();
+        return { transform: getComputedStyle(c).transform, left: Math.round(r.left), top: Math.round(r.top), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; })()`);
+      const recedeOk = recede.transform === 'none' && !recede.left && !recede.top && !recede.right && !recede.bottom;
       await wc.executeJavaScript(`(() => {
         const t = document.querySelector('#cText');
         t.value = '빌드 확인용 일기예요. 별이 잘 뜨는지 보는 중.';
@@ -650,8 +753,42 @@ function runSmokeTest(w) {
       }
       await shot('11-film-done.png');
       const keepOk = wallSize > 50000 && !!film && film.canSave && videoSize > 20000;
-      finish({ ok: errors.length === 0 && state.saved === 1 && jarOk && bridgeOk && backupOk && keepOk, state, packed: packed && { kind: packed.kind, count: packed.count }, preview, after,
-        bridge, backups, wallSize, film, videoSize, errors });
+
+      // 1.2.1: 설정 창의 '화면'과 '업데이트'
+      //   STARDIARY_UPDATE_FEED 가 있으면(CI) 가짜 업데이트 서버(tools/update-feed.js)에서
+      //   새 버전 9.9.9 를 찾고 → 버튼을 눌러 받고 → 내용 확인까지 끝나는지 봅니다. 설치는 하지 않습니다.
+      await wc.executeJavaScript(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+      await wait(700);
+      await wc.executeJavaScript(`document.querySelector('#setBtn').click()`);
+      await wait(900);
+      const gfx = await wc.executeJavaScript(`starApp.getGfx()`);
+      const setPage = await wc.executeJavaScript(`({ more: !document.querySelector('#appMore').hidden, gfx: document.querySelector('#gfxSub').textContent, upd: document.querySelector('#updSub').textContent, btn: document.querySelector('#updBtn').textContent })`);
+      const updateYml = fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'));
+      let update = { skipped: true };
+      if (process.env.STARDIARY_UPDATE_FEED) {
+        const btn = () => wc.executeJavaScript(`({ text: document.querySelector('#updBtn').textContent, sub: document.querySelector('#updSub').textContent, dot: document.querySelector('#setDot').classList.contains('on') })`);
+        await wc.executeJavaScript(`document.querySelector('#updBtn').click()`, true);
+        let found = null;
+        for (let i = 0; i < 40 && !found; i++) { await wait(500); const b = await btn(); if (/9\.9\.9/.test(b.text)) found = b; }
+        await shot('12-update-found.png');
+        let ready = null, sawPercent = false;
+        if (found) {
+          await wc.executeJavaScript(`document.querySelector('#updBtn').click()`, true);
+          for (let i = 0; i < 240 && !ready; i++) {
+            await wait(500);
+            const b = await btn();
+            if (/받는 중 \d+%/.test(b.text)) sawPercent = true;
+            if (upd.state === 'ready') ready = b;
+            if (upd.state === 'error') break;
+          }
+          await shot('13-update-ready.png');
+        }
+        update = { found, ready, sawPercent, state: upd.state, version: upd.version };
+      }
+      const updateOk = updateYml && setPage.more && /1\.2\.1|\d+\.\d+\.\d+/.test(setPage.upd) && gfx && gfx.gpu === true &&
+        (update.skipped || (!!update.found && !!update.ready && update.version === '9.9.9'));
+      finish({ ok: errors.length === 0 && state.saved === 1 && jarOk && bridgeOk && backupOk && keepOk && recedeOk && updateOk, state, packed: packed && { kind: packed.kind, count: packed.count }, preview, after,
+        bridge, backups, wallSize, film, videoSize, recede, gfx, setPage, updateYml, update, errors });
     } catch (err) {
       finish({ ok: false, reason: String(err && err.stack || err), errors });
     }
