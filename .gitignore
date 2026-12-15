@@ -1,3 +1,52 @@
+# 빌드 결과물과 내려받은 패키지
 node_modules/
 dist/
 smoke/
+*.tsbuildinfo
+
+# 비밀 정보: 키·토큰·환경 변수 파일은 절대 올리지 않기
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.crt
+*.jks
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+credentials*.json
+*secret*
+*token*
+
+# AI 도구 설정, 로컬 세션·캐시·기록
+.claude/
+.cursor/
+.aider*
+.continue/
+.vscode/
+.idea/
+.cache/
+*.log
+logs/
+*.sqlite
+*.sqlite3
+*.db
+
+# 앱을 직접 켜 봤을 때 생기는 내 데이터(일기·설정·백업)
+settings.json
+last-launch.json
+render-mode.json
+gpu-off.json
+remind-day.json
+tray-tip.json
+*.stars
+
+# 운영체제가 만드는 파일
+.DS_Store
+Thumbs.db
+desktop.ini
