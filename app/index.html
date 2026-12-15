@@ -52,9 +52,21 @@ body[data-open] .memo{opacity:0;pointer-events:none}
 .empty small{display:block;font-size:14px;color:var(--faint);margin-top:6px}
 .empty.hide{opacity:0;transform:translateY(-12px)}
 
-.scrim{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 100%,rgba(4,5,18,.78),rgba(4,5,18,.42));opacity:0;pointer-events:none;transition:opacity .55s var(--soft);z-index:3}
-.scrim.on{opacity:1;pointer-events:auto}
-.scrim.light{background:rgba(4,5,18,.25)}
+/* 창이 열릴 때 뒤 하늘을 '초점이 빠진 것처럼' 흐리게 합니다(1.2.1).
+   캔버스를 직접 흐리게 하면 매 프레임 다시 계산해야 해서 무겁고, 모서리가 어두워집니다.
+   그래서 하늘 위에 덮이는 이 막(scrim)이 '자기 뒤에 보이는 것'을 흐리게 합니다(backdrop-filter).
+   이 방식은 화면 끝을 바깥 색으로 채우지 않고 안쪽 색을 늘여 쓰기 때문에 모서리가 검게 변하지 않습니다.
+   흐림 정도는 열릴 때 0에서 천천히 늘어나서, 렌즈 초점이 빠지는 것처럼 보입니다.
+   - 일기 쓰기·목록·돌아보기 같은 큰 창: 많이 흐리게(--dof), 색은 살짝 차분하게
+   - 소리·설정 같은 작은 창: 조금만
+   - 아주 가볍게 그리는 모드(lite2): 컴퓨터 부담을 줄이려고 덜 흐리게 */
+.scrim{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 100%,rgba(4,5,18,.7),rgba(4,5,18,.3));opacity:0;pointer-events:none;z-index:3;
+  --dof:11px;-webkit-backdrop-filter:blur(0px) saturate(1) brightness(1);backdrop-filter:blur(0px) saturate(1) brightness(1);
+  transition:opacity .55s var(--soft),backdrop-filter .8s var(--soft),-webkit-backdrop-filter .8s var(--soft)}
+.scrim.on{opacity:1;pointer-events:auto;-webkit-backdrop-filter:blur(var(--dof)) saturate(.78) brightness(.9);backdrop-filter:blur(var(--dof)) saturate(.78) brightness(.9)}
+.scrim.light{background:rgba(4,5,18,.22);--dof:3.5px}
+body.lite2 .scrim{--dof:5px}
+body.lite2 .scrim.light{--dof:2px}
 
 /* ── 아래에서 올라오는 창 ── */
 .sheet{position:fixed;left:0;right:0;bottom:var(--kb);margin-inline:auto;width:min(560px,100%);max-height:calc(var(--vvh) - var(--safe-t) - 20px);display:flex;flex-direction:column;background:#121433;border-radius:22px 22px 0 0;box-shadow:0 -24px 80px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07) inset;padding:6px 22px calc(var(--safe-b) + 20px);transform:translateY(calc(100% + 60px));visibility:hidden;transition:transform var(--sd) var(--spring),visibility 0s linear var(--sd);z-index:4}
@@ -967,7 +979,7 @@ let lastDraw = 0, frameDt = 0;
      - 달·일기 별·별자리 선·별똥별·효과(가까운 층) : 화면 가운데(위에서 45%)를 향해 살짝 작아지게
    그립니다. 먼 층은 남고 가까운 층만 물러나서 오히려 깊이감이 더 납니다.
    크기는 CSS와 같은 용수철(스프링) 계산으로 움직입니다: 힘 = -강성×(지금-목표) - 감쇠×속도. */
-const RECEDE = { compose: .95, list: .95, review: .95, jar: .95, film: .95, card: .98 };
+const RECEDE = { compose: .93, list: .95, review: .95, jar: .95, film: .95, card: .97 };
 const rec = { s: 1, v: 0 };
 // 가까운 층을 그리는 동안만, 그리기 함수들이 부르는 setTransform 에 '물러나기' 배율을 몰래 곱해 줍니다.
 // (각 그리기 함수는 자기 좌표로 setTransform 을 부르므로, 함수마다 고치지 않고 여기 한 곳에서 처리)

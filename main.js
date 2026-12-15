@@ -655,13 +655,30 @@ function runSmokeTest(w) {
   wc.once('did-finish-load', async () => {
     try {
       await wait(3000); await shot('1-sky.png');
+      // 1.2.1: 하늘 일부를 찍어 '얼마나 또렷한지'(옆 픽셀끼리 밝기 차이의 평균)와 모서리 밝기를 잽니다.
+      const measure = async () => {
+        const [cw, ch] = w.getContentSize();
+        const img = await wc.capturePage({ x: Math.round(cw * .1), y: Math.round(ch * .12), width: Math.round(cw * .8), height: Math.round(ch * .2) });
+        const { width: iw, height: ih } = img.getSize(), b = img.toBitmap();
+        const L = (x, y) => { const i = (y * iw + x) * 4; return (b[i] + b[i + 1] + b[i + 2]) / 3; };
+        let sharp = 0, n = 0;
+        for (let y = 0; y < ih - 1; y += 2) for (let x = 0; x < iw - 1; x += 2) { sharp += Math.abs(L(x, y) - L(x + 1, y)) + Math.abs(L(x, y) - L(x, y + 1)); n++; }
+        const patch = async (x, y) => { const p = (await wc.capturePage({ x, y, width: 24, height: 24 })).toBitmap(); let t = 0; for (let i = 0; i < p.length; i += 4) t += (p[i] + p[i + 1] + p[i + 2]) / 3; return t / (p.length / 4); };
+        return { sharp: +(sharp / Math.max(1, n)).toFixed(3), corner: Math.round(await patch(cw - 24, Math.round(ch * .4))), inside: Math.round(await patch(cw - 84, Math.round(ch * .4))) };
+      };
+      const before = await measure();
       await wc.executeJavaScript(`document.querySelector('#writeBtn').click()`);
       await wait(1500); await shot('2-compose.png');
       // 1.2.1: 일기 쓰기 화면에서 하늘 전체를 CSS로 줄이지 않는지(줄이면 모서리에 검은 테두리가 보였음).
       //        멀리 있는 하늘은 화면을 꽉 채운 채 그대로 두고, 캔버스 안에서 가까운 별만 살짝 물러납니다.
       const recede = await wc.executeJavaScript(`(() => { const c = document.querySelector('#sky'); const r = c.getBoundingClientRect();
         return { transform: getComputedStyle(c).transform, left: Math.round(r.left), top: Math.round(r.top), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; })()`);
-      const recedeOk = recede.transform === 'none' && !recede.left && !recede.top && !recede.right && !recede.bottom;
+      recede.blur = await wc.executeJavaScript(`getComputedStyle(document.querySelector('#scrim')).backdropFilter`);
+      recede.before = before; recede.after = await measure();
+      // 뒤 하늘이 또렷함이 줄었는지(흐려졌는지), 오른쪽 가장자리가 바로 안쪽보다 눈에 띄게 어둡지 않은지
+      recede.blurred = recede.after.sharp < before.sharp * .75;
+      recede.cornerOk = recede.after.corner >= recede.after.inside - 12;
+      const recedeOk = recede.transform === 'none' && !recede.left && !recede.top && !recede.right && !recede.bottom && /blur/.test(recede.blur) && recede.blurred && recede.cornerOk;
       await wc.executeJavaScript(`(() => {
         const t = document.querySelector('#cText');
         t.value = '빌드 확인용 일기예요. 별이 잘 뜨는지 보는 중.';
