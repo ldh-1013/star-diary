@@ -1526,26 +1526,43 @@ const Snd = {
   /* 펜 소리(손글씨로 쓰기): 종이 위를 펜촉이 긁는 '사각'.
      흰 잡음을 높은 대역만 남겨(종이 결) 아주 짧게 두세 번 떨리게 하고, 펜촉이 닿는 작은 '톡'을 아래에 깝니다.
      띄어쓰기는 펜을 잠깐 떼는 가벼운 톡, 줄바꿈은 줄을 옮기는 짧은 '슥', 지우기는 지우개처럼 낮고 부드럽게 문지르는 소리. */
+  // 손글씨 소리: 귀 가까이에서 연필이 종이를 스치는 ASMR 느낌으로, 가볍고 부드럽게 낸다.
+  //  - 날카로운 고음은 lowpass로 걷어내고, 소리가 '딸깍' 하지 않게 시작과 끝을 천천히 올리고 내린다.
+  //  - 종이 결의 떨림은 계단처럼 바꾸지 않고 setTargetAtTime으로 매끈하게 흔들어 잡음이 없다.
+  //  - 갈색 잡음(낮은 '스윽')을 아주 작게 깔아 펜촉이 종이에 닿는 몸통 소리를 준다.
   pen(key) {
     if (!this.ready()) return;
     const now = performance.now(); if (now - this.lastTick < 28) return; this.lastTick = now;
     const c = this.ctx, t = c.currentTime, r = Math.random;
     const kind = key === 'Backspace' ? 'erase' : key === 'Enter' ? 'line' : key === ' ' ? 'lift' : 'write';
-    const dur = { write: .07 + r() * .05, lift: .03, line: .16, erase: .14 }[kind];
-    const s = this.src(this.white), hp = this.filt('highpass', kind === 'erase' ? 500 : 1800, .7);
-    const bp = this.filt('bandpass', kind === 'erase' ? 1100 + r() * 300 : kind === 'line' ? 2600 : 3600 + r() * 2200, kind === 'erase' ? .8 : 1.1);
-    const g = c.createGain(), pk = { write: .3, lift: .14, line: .22, erase: .2 }[kind] * (.75 + r() * .4);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + .008);
-    // 펜촉이 종이 결에 걸려 생기는 작은 떨림
-    if (kind === 'write' || kind === 'erase') { const n = kind === 'erase' ? 4 : 2 + Math.floor(r() * 2); for (let i = 1; i <= n; i++) g.gain.setValueAtTime(pk * (.45 + r() * .55), t + dur * i / (n + 1)); }
-    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    if (kind === 'line') bp.frequency.exponentialRampToValueAtTime(1500, t + dur);
-    const p = this.pan((r() - .5) * .35);
-    s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(p); this.route(p, .95, .06); s.start(t, r() * 1.5, dur + .05);
-    if (kind === 'write' || kind === 'lift') {
-      const o = c.createOscillator(); o.frequency.value = 180 + r() * 60;
-      const og = c.createGain(); og.gain.setValueAtTime(.03, t); og.gain.exponentialRampToValueAtTime(.0001, t + .025);
-      o.connect(og); this.route(og, 1, 0); o.start(t); o.stop(t + .04);
+    // 종류별 설정: 길이(dur), 크기(pk), 가운데 주파수(f), 고음 자르는 지점(lp)
+    const P = {
+      write: { dur: .09 + r() * .06, pk: .11, f: 2300 + r() * 900, lp: 4200 },
+      lift:  { dur: .05,             pk: .045, f: 1600,             lp: 3000 },
+      line:  { dur: .22,             pk: .08,  f: 2400,             lp: 3600 },
+      erase: { dur: .17,             pk: .09,  f: 950 + r() * 200,  lp: 2200 }
+    }[kind];
+    const dur = P.dur, pk = P.pk * (.8 + r() * .35);
+    const s = this.src(this.white), hp = this.filt('highpass', kind === 'erase' ? 350 : 900, .5);
+    const bp = this.filt('bandpass', P.f, .6), lp = this.filt('lowpass', P.lp, .5);
+    const g = c.createGain();
+    // 부드러운 시작(15~25ms에 걸쳐 올림) → 떨림 → 부드러운 끝
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(pk, t + (kind === 'line' ? .05 : .018));
+    if (kind === 'write' || kind === 'erase') {
+      const n = kind === 'erase' ? 3 : 2;
+      for (let i = 1; i <= n; i++) g.gain.setTargetAtTime(pk * (.55 + r() * .45), t + dur * i / (n + 2), .012);
+    }
+    g.gain.setTargetAtTime(0, t + dur * .7, dur * .18);
+    if (kind === 'line') bp.frequency.exponentialRampToValueAtTime(1300, t + dur);   // 줄 바꿈: '스윽' 내려가는 긴 획
+    const p = this.pan((r() - .5) * .3);
+    s.connect(hp); hp.connect(bp); bp.connect(lp); lp.connect(g); g.connect(p); this.route(p, .85, .08);
+    s.start(t, r() * 1.5, dur + .2);
+    // 펜촉이 종이에 닿는 낮고 폭신한 몸통 소리(갈색 잡음, 아주 작게)
+    if (kind !== 'lift') {
+      const b = this.src(this.brown), bl = this.filt('lowpass', kind === 'erase' ? 500 : 700, .4), bg = c.createGain();
+      bg.gain.setValueAtTime(0, t); bg.gain.linearRampToValueAtTime(pk * .5, t + .02); bg.gain.setTargetAtTime(0, t + dur * .5, dur * .2);
+      b.connect(bl); bl.connect(bg); bg.connect(p); b.start(t, r() * 4, dur + .2);
     }
   },
   whoosh(dur, peak = .16, f0 = 260, f1 = 2600) {
