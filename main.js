@@ -679,6 +679,21 @@ function runSmokeTest(w) {
       recede.blurred = recede.after.sharp < before.sharp * .75;
       recede.cornerOk = recede.after.corner >= recede.after.inside - 12;
       const recedeOk = recede.transform === 'none' && !recede.left && !recede.top && !recede.right && !recede.bottom && /blur/.test(recede.blur) && recede.blurred && recede.cornerOk;
+      // 1.2.3: 손글씨로 쓰기 - 긴 글을 넣어도 보이는 글자(거울)와 실제 입력 칸이 같은 자리에서 줄이 바뀌는지
+      //        (두 겹의 전체 높이가 같으면 줄 수가 같다는 뜻), 손글씨 글꼴이 실제로 불렸는지 확인합니다.
+      const hand = await wc.executeJavaScript(`(async () => {
+        const t = document.querySelector('#cText'), m = document.querySelector('#cInk');
+        t.value = '오늘은 하루 종일 비가 왔다. 우산을 깜빡해서 편의점 앞에서 한참 서 있었는데, 모르는 할머니가 같이 쓰자고 하셨다. Thank you so much! 별 것 아닌 일인데 마음이 따뜻해졌다.\\n\\n내일은 꼭 우산 챙기기 ☂ 1234567890 ABCDEFG abcdefg — 끝.'.repeat(3);
+        t.dispatchEvent(new Event('input'));
+        await document.fonts.ready; await new Promise(r => setTimeout(r, 300));
+        const r = { on: document.body.classList.contains('hand'), font: document.fonts.check('25px "Nanum Pen Script"'), spans: m.querySelectorAll('.n').length,
+          taH: t.scrollHeight, inkH: m.scrollHeight, taColor: getComputedStyle(t).color, inkFont: getComputedStyle(m).fontFamily };
+        t.scrollTop = 99999; t.dispatchEvent(new Event('scroll')); await new Promise(r => setTimeout(r, 100));
+        r.scrollSync = Math.abs(t.scrollTop - m.scrollTop) <= 1;
+        return r;
+      })()`);
+      await shot('2b-hand.png');
+      const handOk = hand.on && hand.font && hand.spans > 50 && Math.abs(hand.taH - hand.inkH) <= 2 && hand.scrollSync && /0\)$|transparent/.test(hand.taColor);
       await wc.executeJavaScript(`(() => {
         const t = document.querySelector('#cText');
         t.value = '빌드 확인용 일기예요. 별이 잘 뜨는지 보는 중.';
@@ -804,8 +819,8 @@ function runSmokeTest(w) {
       }
       const updateOk = updateYml && setPage.more && /1\.2\.1|\d+\.\d+\.\d+/.test(setPage.upd) && gfx && gfx.gpu === true &&
         (update.skipped || (!!update.found && !!update.ready && update.version === '9.9.9'));
-      finish({ ok: errors.length === 0 && state.saved === 1 && jarOk && bridgeOk && backupOk && keepOk && recedeOk && updateOk, state, packed: packed && { kind: packed.kind, count: packed.count }, preview, after,
-        bridge, backups, wallSize, film, videoSize, recede, gfx, setPage, updateYml, update, errors });
+      finish({ ok: errors.length === 0 && state.saved === 1 && jarOk && bridgeOk && backupOk && keepOk && recedeOk && updateOk && handOk, state, packed: packed && { kind: packed.kind, count: packed.count }, preview, after,
+        bridge, backups, wallSize, film, videoSize, recede, hand, gfx, setPage, updateYml, update, errors });
     } catch (err) {
       finish({ ok: false, reason: String(err && err.stack || err), errors });
     }

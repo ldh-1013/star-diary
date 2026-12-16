@@ -94,6 +94,30 @@ h3{margin:22px 0 10px;font-size:17px;font-weight:700;letter-spacing:-.02em}
 textarea{display:block;width:100%;flex:1 1 auto;min-height:100px;max-height:38vh;resize:none;padding:15px 17px;border-radius:20px;background:rgba(255,255,255,.045);border:1px solid var(--line);color:var(--ink);font:17px/1.85 'Gowun Batang',serif;transition:border-color .3s,background .3s;user-select:text;-webkit-user-select:text}
 textarea::placeholder{color:var(--faint)}
 textarea:focus{outline:none;border-color:rgba(255,227,166,.38);background:rgba(255,255,255,.06)}
+/* ── 손글씨로 쓰기 (1.2.3) ──
+   글자를 칠 때마다 펜으로 한 획씩 그어지듯 왼쪽에서 오른쪽으로 잉크가 번지며 나타납니다.
+   textarea 는 글자를 한 덩어리로만 그려서 글자 하나하나에 움직임을 줄 수 없습니다. 그래서
+     - textarea(#cText) : 입력, 커서, 선택, 한글 조합은 그대로 맡되 글자색만 투명하게
+     - 거울(#cInk)      : 바로 아래에 같은 글꼴·크기·여백으로 같은 글을 그리고, 새로 친 글자만 <span class="n"> 으로 감싸 움직임을 줌
+   두 겹이 정확히 같은 자리에 줄바꿈되도록 글꼴 설정(커닝·합자 끔)과 여백을 똑같이 맞추고, 스크롤도 함께 움직입니다.
+   공책처럼 옅은 줄도 그어서(배경), 글이 길어져 스크롤해도 줄이 글과 같이 움직입니다(background-attachment:local). */
+.inkw{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:100px;max-height:38vh}
+.inkw textarea{flex:1 1 auto;min-height:0;max-height:none}
+.inkm{display:none}
+body.hand .inkm{display:block;position:absolute;inset:0;padding:15px 17px;border:1px solid transparent;border-radius:20px;overflow:hidden;pointer-events:none;
+  white-space:pre-wrap;overflow-wrap:break-word;color:#f4efe2;font:25px/1.6 'Nanum Pen Script','Gowun Batang',cursive;font-kerning:none;font-variant-ligatures:none;letter-spacing:.2px}
+body.hand .inkw textarea{color:transparent;caret-color:#ffe3a6;font:25px/1.6 'Nanum Pen Script','Gowun Batang',cursive;font-kerning:none;font-variant-ligatures:none;letter-spacing:.2px;scrollbar-width:none;
+  background-image:repeating-linear-gradient(180deg,transparent 0 calc(1.6em - 1px),rgba(255,255,255,.065) calc(1.6em - 1px) 1.6em);background-attachment:local;background-position:0 15px}
+body.hand .inkw textarea::-webkit-scrollbar{display:none}
+body.hand .inkw textarea::placeholder{color:var(--faint)}
+body.hand .inkw textarea::selection{background:rgba(255,227,166,.28)}
+/* 새로 쓴 글자: 0.55초 동안 펜이 지나가듯 왼쪽부터 드러나고(배경을 글자 모양으로 오려 냄),
+   막 쓴 잉크처럼 살짝 금빛으로 번졌다가 차분한 잉크색으로 마릅니다. */
+.inkm .n{background:linear-gradient(100deg,#fff4d6 0 38%,#f4efe2 46%,rgba(244,239,226,0) 54%) 100% 0/260% 100% no-repeat;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:inkPen .55s cubic-bezier(.3,.7,.3,1) both,inkWet .9s ease-out both}
+@keyframes inkPen{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes inkWet{0%{filter:drop-shadow(0 0 0 rgba(255,214,140,0))}30%{filter:drop-shadow(0 0 5px rgba(255,214,140,.55))}100%{filter:drop-shadow(0 0 0 rgba(255,214,140,0))}}
+body.hand .ctext{font:27px/1.65 'Nanum Pen Script','Gowun Batang',cursive;letter-spacing:.2px}
 .foot{display:flex;align-items:center;gap:10px;margin-top:12px;flex:none}
 .count{font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums;flex:none;min-width:40px;text-align:center}
 .att{width:56px;height:56px;flex:none;border-radius:18px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:var(--sub);position:relative;overflow:hidden;transition:transform .6s var(--spring)}
@@ -399,7 +423,7 @@ body[data-open=film] .top{opacity:.35;transform:translateY(-6px)}
     <button class="pq" id="pq"><small id="pLabel">오늘의 질문</small><span id="pText"></span></button>
     <button class="pr" id="pr" aria-label="다른 질문 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
   </div>
-  <textarea id="cText" maxlength="3000" placeholder="오늘 있었던 일" aria-label="일기 내용"></textarea>
+  <div class="inkw"><div class="inkm" id="cInk" aria-hidden="true"></div><textarea id="cText" maxlength="3000" placeholder="오늘 있었던 일" aria-label="일기 내용"></textarea></div>
   <div class="fut" id="fut" hidden>
     <b>열리는 날</b>
     <button class="fc" data-d="30">한 달 뒤</button>
@@ -540,6 +564,9 @@ body[data-open=film] .top{opacity:.35;transform:translateY(-6px)}
 </section>
 
 <div class="pop setp" id="setPop" role="dialog" aria-label="설정">
+  <h4>일기 글씨</h4>
+  <div class="srow"><span>손글씨로 쓰기<small>쓸 때 펜으로 쓰듯 글자가 번지고 사각 소리가 나요</small></span><button class="sw" id="handOn" role="switch" aria-checked="true" aria-label="손글씨로 쓰기"></button></div>
+  <div class="sdiv"></div>
   <h4>잠들기 전 알림</h4>
   <p>그날 일기를 아직 안 썼을 때만 알려요</p>
   <div class="srow"><span>알림 받기</span><button class="sw" id="rmOn" role="switch" aria-checked="false" aria-label="잠들기 전 알림 받기"></button></div>
@@ -671,7 +698,7 @@ const BEDS = [
 
 /* ── 3. 저장 도우미 ──────────────────────────────────────────────── */
 const K = { entries: 'starDiary.entries.v1', draft: 'starDiary.draft.v1', sound: 'starDiary.sound.v1', del: 'starDiary.deleted.v1', bed: 'starDiary.bed.v1', vol: 'starDiary.vol.v1', weeks: 'starDiary.weeks.v1', photo: 'starDiary.photo.',
-  wishes: 'starDiary.wishes.v1', remind: 'starDiary.remind.v1', remindDay: 'starDiary.remindDay.v1', tips: 'starDiary.tips.v1' };
+  wishes: 'starDiary.wishes.v1', remind: 'starDiary.remind.v1', remindDay: 'starDiary.remindDay.v1', tips: 'starDiary.tips.v1', hand: 'starDiary.hand.v1' };
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -1496,6 +1523,31 @@ const Snd = {
     const og = c.createGain(); og.gain.setValueAtTime(.045, t); og.gain.exponentialRampToValueAtTime(.0001, t + .035);
     o.connect(og); this.route(og, 1, 0); o.start(t); o.stop(t + .06);
   },
+  /* 펜 소리(손글씨로 쓰기): 종이 위를 펜촉이 긁는 '사각'.
+     흰 잡음을 높은 대역만 남겨(종이 결) 아주 짧게 두세 번 떨리게 하고, 펜촉이 닿는 작은 '톡'을 아래에 깝니다.
+     띄어쓰기는 펜을 잠깐 떼는 가벼운 톡, 줄바꿈은 줄을 옮기는 짧은 '슥', 지우기는 지우개처럼 낮고 부드럽게 문지르는 소리. */
+  pen(key) {
+    if (!this.ready()) return;
+    const now = performance.now(); if (now - this.lastTick < 28) return; this.lastTick = now;
+    const c = this.ctx, t = c.currentTime, r = Math.random;
+    const kind = key === 'Backspace' ? 'erase' : key === 'Enter' ? 'line' : key === ' ' ? 'lift' : 'write';
+    const dur = { write: .07 + r() * .05, lift: .03, line: .16, erase: .14 }[kind];
+    const s = this.src(this.white), hp = this.filt('highpass', kind === 'erase' ? 500 : 1800, .7);
+    const bp = this.filt('bandpass', kind === 'erase' ? 1100 + r() * 300 : kind === 'line' ? 2600 : 3600 + r() * 2200, kind === 'erase' ? .8 : 1.1);
+    const g = c.createGain(), pk = { write: .3, lift: .14, line: .22, erase: .2 }[kind] * (.75 + r() * .4);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + .008);
+    // 펜촉이 종이 결에 걸려 생기는 작은 떨림
+    if (kind === 'write' || kind === 'erase') { const n = kind === 'erase' ? 4 : 2 + Math.floor(r() * 2); for (let i = 1; i <= n; i++) g.gain.setValueAtTime(pk * (.45 + r() * .55), t + dur * i / (n + 1)); }
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    if (kind === 'line') bp.frequency.exponentialRampToValueAtTime(1500, t + dur);
+    const p = this.pan((r() - .5) * .35);
+    s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(p); this.route(p, .95, .06); s.start(t, r() * 1.5, dur + .05);
+    if (kind === 'write' || kind === 'lift') {
+      const o = c.createOscillator(); o.frequency.value = 180 + r() * 60;
+      const og = c.createGain(); og.gain.setValueAtTime(.03, t); og.gain.exponentialRampToValueAtTime(.0001, t + .025);
+      o.connect(og); this.route(og, 1, 0); o.start(t); o.stop(t + .04);
+    }
+  },
   whoosh(dur, peak = .16, f0 = 260, f1 = 2600) {
     if (!this.ready()) return;
     const c = this.ctx, t = c.currentTime, s = this.src(this.white, true), bp = this.filt('bandpass', f0, .9);
@@ -1707,17 +1759,60 @@ function openCompose(edit) {
     // 제목은 그냥 날짜. 진짜 일기장처럼.
     $('#cTitle').textContent = fmtDay.format(now); $('#cDate').textContent = fmtTime.format(now); $('#cSave').textContent = '별 띄우기';
   }
-  updCount(); futUI();
+  updCount(); futUI(); inkReset();
   show('compose', comp); Snd.whoosh(.6, .07, 300, 1600);
   setTimeout(() => { if (open === 'compose') ta.focus({ preventScroll: true }); }, reduce ? 0 : 320);
 }
 $('#writeBtn').addEventListener('click', () => { Snd.pop(); openCompose(null); });
 
-ta.addEventListener('input', () => { updCount(); clearTimeout(ta._t); ta._t = setTimeout(saveDraft, 400); });
+ta.addEventListener('input', e => { inkInput(e); updCount(); clearTimeout(ta._t); ta._t = setTimeout(saveDraft, 400); });
+
+/* ── 손글씨로 쓰기: 거울에 글자 그리기 (1.2.3) ──
+   ink.born[i] = i번째 글자가 처음 쓰인 시각. 글이 바뀔 때마다 예전 글과 비교해서(앞뒤로 같은 부분을 빼고)
+   새로 들어온 글자에만 '지금'을 적습니다. 지운 글자는 그 자리에서 빠집니다.
+   한글은 'ㄱ → 가 → 각'처럼 한 글자가 여러 번 바뀌며 조합되는데, 그때마다 처음부터 다시 그리면 깜빡입니다.
+   그래서 조합 중(isComposing)에 같은 자리 글자가 바뀌는 것은 처음 쓴 시각을 그대로 이어 갑니다.
+   0.6초가 안 된 글자만 <span class="n"> 으로 감싸고, animation-delay 를 '이미 지난 시간'만큼 음수로 줘서
+   빠르게 칠 때 다시 그려도 움직임이 처음으로 돌아가지 않고 이어집니다. */
+const ink = { el: $('#cInk'), on: ls.get(K.hand, true) !== false, prev: '', born: [] };
+const INK_MS = 900;
+function inkEsc(t) { return t.replace(/[&<>]/g, c => c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'); }
+function inkReset() { ink.prev = ta.value; ink.born = new Array(ink.prev.length).fill(0); inkDraw(); }
+function inkInput(e) {
+  const a = ink.prev, b = ta.value, now = performance.now();
+  let p = 0; const max = Math.min(a.length, b.length);
+  while (p < max && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+  let q = 0; while (q < max - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
+  const removed = a.length - p - q, added = b.length - p - q, mid = [];
+  const composing = !!(e && e.isComposing);
+  for (let k = 0; k < added; k++) mid.push(composing && k < removed && ink.born[p + k] ? ink.born[p + k] : now);
+  ink.born = ink.born.slice(0, p).concat(mid, ink.born.slice(a.length - q));
+  ink.prev = b;
+  inkDraw();
+}
+function inkDraw() {
+  if (!ink.on) return;
+  const t = ink.prev, now = performance.now(), fresh = !reduce;
+  let html = '', run = '';
+  for (let i = 0; i < t.length; i++) {
+    const age = now - (ink.born[i] || 0);
+    if (fresh && age < INK_MS && t[i] !== '\n' && t[i] !== ' ') { html += inkEsc(run); run = ''; html += `<span class="n" style="animation-delay:${-Math.round(age)}ms">${inkEsc(t[i])}</span>`; }
+    else run += t[i];
+  }
+  // 끝이 줄바꿈이면 빈 줄이 하나 더 보이도록(textarea 와 같게) 보이지 않는 글자를 붙입니다.
+  ink.el.innerHTML = html + inkEsc(run) + '\u200b';
+  ink.el.scrollTop = ta.scrollTop;
+}
+ta.addEventListener('scroll', () => { ink.el.scrollTop = ta.scrollTop; });
+function setHand(on) {
+  ink.on = on; ls.set(K.hand, on); document.body.classList.toggle('hand', on);
+  if (on) inkReset(); else ink.el.textContent = '';
+}
+document.body.classList.toggle('hand', ink.on);
 ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } });
 // 타자 소리: 글자가 들어가거나 지워지기 직전(beforeinput)마다 '톡'. 한글 조합 입력과 휴대폰 키보드에서도 동작합니다.
 ta.addEventListener('beforeinput', e => {
-  Snd.tick(e.inputType === 'deleteContentBackward' ? 'Backspace' : e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph' ? 'Enter' : e.data === ' ' ? ' ' : 'k');
+  (ink.on ? Snd.pen : Snd.tick).call(Snd, e.inputType === 'deleteContentBackward' ? 'Backspace' : e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph' ? 'Enter' : e.data === ' ' ? ' ' : 'k');
 });
 $('#cSave').addEventListener('click', save);
 
@@ -1731,7 +1826,7 @@ function save() {
   futAt = 0;
   if (photoNew) { e.photo = true; putPhoto(e.id, photoNew); }
   entries.push(e); newestId = e.id; saveLocal(); push(e);
-  ta.value = ''; ls.set(K.draft, { text: '', mood });
+  ta.value = ''; inkReset(); ls.set(K.draft, { text: '', mood });
   const st = addStar(e, null); st.flying = true;
   hideAll();
   setTimeout(() => launch(st), reduce ? 50 : 260);
@@ -2977,6 +3072,7 @@ $('#fStill').addEventListener('click', async () => {
    자동 백업은 데스크톱 앱에서만: 일주일이 지나면 별병을 문서 폴더에 담아 둡니다(최근 8개만 남김). */
 const swSet = (b, on) => b.setAttribute('aria-checked', String(!!on));
 function setUI() {
+  swSet($('#handOn'), ink.on);
   swSet($('#rmOn'), remind.on); $('#rmTime').value = remind.time; $('#rmTime').disabled = !remind.on;
   setPop.querySelector('p').textContent = APP ? '그날 일기를 아직 안 썼을 때만 알려요' : '그날 일기를 아직 안 썼을 때, 이 화면이 열려 있으면 알려요';
   $('#appOnly').hidden = !APP; $('#bkBox').hidden = !APP; $('#bkWeb').hidden = !!APP; $('#appMore').hidden = !APP;
@@ -2995,6 +3091,10 @@ async function saveSet(patch) {
   if (open === 'set') setUI();
 }
 $('#setBtn').addEventListener('click', () => { setUI(); show('set', setPop); Snd.pop(); });
+$('#handOn').addEventListener('click', () => {
+  setHand(!ink.on); Snd.pop(); setUI();
+  toast(ink.on ? '이제 펜으로 쓰듯 손글씨로 써져요' : '반듯한 글씨로 바꿨어요', '#ffe3a6');
+});
 $('#rmOn').addEventListener('click', () => {
   remind.on = !remind.on; ls.set(K.remind, remind); Snd.pop(); setUI(); saveSet({ remind });
   if (remind.on) toast(`매일 ${remind.time}에 그날 일기가 없으면 알려 드릴게요`, '#ffe3a6');
