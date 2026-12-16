@@ -685,15 +685,17 @@ function runSmokeTest(w) {
         const t = document.querySelector('#cText'), m = document.querySelector('#cInk');
         t.value = '오늘은 하루 종일 비가 왔다. 우산을 깜빡해서 편의점 앞에서 한참 서 있었는데, 모르는 할머니가 같이 쓰자고 하셨다. Thank you so much! 별 것 아닌 일인데 마음이 따뜻해졌다.\\n\\n내일은 꼭 우산 챙기기 ☂ 1234567890 ABCDEFG abcdefg — 끝.'.repeat(3);
         t.dispatchEvent(new Event('input'));
+        // 새 글자 움직임은 바로 다음에 셉니다. Windows 에서 '애니메이션 효과'를 끈 컴퓨터(빌드 서버 포함)는 움직임 없이 바로 보입니다.
+        const spans = m.querySelectorAll('.n').length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
         await document.fonts.ready; await new Promise(r => setTimeout(r, 300));
-        const r = { on: document.body.classList.contains('hand'), font: document.fonts.check('25px "Nanum Pen Script"'), spans: m.querySelectorAll('.n').length,
+        const r = { on: document.body.classList.contains('hand'), font: document.fonts.check('25px "Nanum Pen Script"'), spans, reduce,
           taH: t.scrollHeight, inkH: m.scrollHeight, taColor: getComputedStyle(t).color, inkFont: getComputedStyle(m).fontFamily };
         t.scrollTop = 99999; t.dispatchEvent(new Event('scroll')); await new Promise(r => setTimeout(r, 100));
         r.scrollSync = Math.abs(t.scrollTop - m.scrollTop) <= 1;
         return r;
       })()`);
       await shot('2b-hand.png');
-      const handOk = hand.on && hand.font && hand.spans > 50 && Math.abs(hand.taH - hand.inkH) <= 2 && hand.scrollSync && /0\)$|transparent/.test(hand.taColor);
+      const handOk = hand.on && hand.font && (hand.reduce ? hand.spans === 0 : hand.spans > 50) && Math.abs(hand.taH - hand.inkH) <= 2 && hand.scrollSync && /0\)$|transparent/.test(hand.taColor);
       await wc.executeJavaScript(`(() => {
         const t = document.querySelector('#cText');
         t.value = '빌드 확인용 일기예요. 별이 잘 뜨는지 보는 중.';
